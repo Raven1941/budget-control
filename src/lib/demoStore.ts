@@ -105,6 +105,10 @@ export const demoStore: DataStore = {
   me: async () => load().members[0],
   accounts: async () => load().accounts,
   addAccount: (a) => mut((db) => { db.accounts.push({ ...a, id: uid(), archived: false }) }),
+  deleteAccount: async (id) => {
+    if (load().transactions.some((x) => x.account_id === id || x.to_account_id === id)) throw new Error('has_transactions')
+    await mut((db) => { db.accounts = db.accounts.filter((a) => a.id !== id); db.recurring = (db.recurring ?? []).filter((r) => r.account_id !== id && r.to_account_id !== id) })
+  },
   updateAccount: (id, p) => mut((db) => { db.accounts = db.accounts.map((a) => (a.id === id ? { ...a, ...p } : a)) }),
   categories: async () => load().categories.map((c) => ({ ...c, image_url: c.image_path ? demoFiles.get(c.image_path) ?? localStorage.getItem('demo-file-' + c.image_path) : null })),
   addCategory: async (c) => { const id = uid(); await mut((db) => { db.categories.push({ ...c, id }) }); return id },

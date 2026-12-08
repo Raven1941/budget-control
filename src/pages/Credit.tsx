@@ -96,6 +96,14 @@ function AccountForm({ initial, onDone }: { initial: Account | null; onDone: () 
     } catch (e2) { setErr(t('error', { e: (e2 as Error).message })) } finally { setBusy(false) }
   }
 
+  async function remove() {
+    if (!initial || !window.confirm(t('confirmDeleteAccount', { n: initial.name }))) return
+    setBusy(true); setErr(null)
+    try { await store.deleteAccount(initial.id); await refresh(); onDone() } catch (e2) {
+      setErr((e2 as Error).message === 'has_transactions' ? t('accountHasTx') : t('error', { e: (e2 as Error).message }))
+    } finally { setBusy(false) }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!f.name.trim()) return setErr(t('accountName') + ': ' + t('required'))
@@ -137,6 +145,7 @@ function AccountForm({ initial, onDone }: { initial: Account | null; onDone: () 
         <button type="button" className="btn" onClick={onDone}>{t('cancel')}</button>
       </div>
       {initial && <button type="button" className="btn ghost" disabled={busy} onClick={() => persist({ archived: !initial.archived })}>{initial.archived ? t('showAccount') : t('hideAccount')}</button>}
+      {initial && <button type="button" className="btn danger" disabled={busy} onClick={remove}>{t('deleteAccount')}</button>}
     </form>
   )
 }

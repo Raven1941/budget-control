@@ -58,6 +58,11 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     accounts: async () => (ok(await sb.from('accounts').select('*').eq('household_id', await householdId()).order('created_at')) as Record<string, unknown>[]).map(normAccount),
     addAccount: async (a) => { ok(await sb.from('accounts').insert({ ...a, household_id: await householdId() })) },
     updateAccount: async (id, p) => { ok(await sb.from('accounts').update(p).eq('id', id)) },
+    deleteAccount: async (id) => {
+      const r = await sb.from('accounts').delete().eq('id', id)
+      if (r.error && /foreign key|23503/i.test(`${r.error.message} ${(r.error as { code?: string }).code ?? ''}`)) throw new Error('has_transactions')
+      ok(r)
+    },
     categories: async () => (ok(await sb.from('categories').select('*').eq('household_id', await householdId()).order('sort')) as Category[])
       .map((c) => ({ ...c, image_url: c.image_path ? sb.storage.from('category-images').getPublicUrl(c.image_path).data.publicUrl : null })),
     addCategory: async (c) => {
