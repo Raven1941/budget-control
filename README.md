@@ -25,4 +25,4 @@ npm run build
 
 ## Roadmap
 - Step 3: receipt photo / PDF bill reading with AI (EN/RU).
-- Step 4: CIBC email alert import into the review queue.
+- Step 4: CIBC email alert import into the review queue. 
