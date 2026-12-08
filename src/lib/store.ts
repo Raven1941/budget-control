@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, Household, Member, NewAccount, NewTransaction, Transaction } from './types'
+import type { Account, Budget, Category, Household, Member, NewAccount, NewRecurring, NewTransaction, Recurring, Transaction } from './types'
 
 export interface Rule { pattern: string; category_id: string }
 
@@ -21,4 +21,9 @@ export interface DataStore {
   rules(): Promise<Rule[]>
   addRule(r: Rule): Promise<void>
   setLanguage(lang: 'en' | 'ru'): Promise<void>
+  /** Recurring series. Returns null when the database table is not set up yet (migration 0002 not run). */
+  recurring(): Promise<Recurring[] | null>
+  addRecurring(r: NewRecurring): Promise<void>
+  updateRecurring(id: string, patch: Partial<Recurring>): Promise<void>
+  deleteRecurring(id: string): Promise<void>
 }

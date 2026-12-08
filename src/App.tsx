@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HashRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
+import { HashRouter, NavLink, Route, Routes, Link, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { DataProvider, useData } from './lib/data'
@@ -12,19 +12,21 @@ import AddTransaction from './pages/AddTransaction'
 import Budgets from './pages/Budgets'
 import Credit from './pages/Credit'
 import Settings from './pages/Settings'
+import Bills from './pages/Bills'
 import { Login, Onboarding } from './pages/Login'
 
 function Shell() {
   const { t } = useI18n()
   const { loading, error, refresh } = useData()
-  if (loading) return <div className="page center muted">…</div>
+  const onAdd = useLocation().pathname === '/add'
+  if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
-  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more]]
+  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar]]
   return (
     <div className="shell">
       <nav className="sidenav" aria-label="Main">
-        <div className="brand"><span className="logo"><Icon d={ICONS.home} size={18} /></span>{t('appName')}</div>
-        {items.map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
+        <div className="brand"><img src="/favicon.svg" alt="" width={36} height={36} style={{ borderRadius: 11 }} />{t('appName')}</div>
+        {[items[0], items[1], items[5], items[2], items[3], items[4]].map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
         <Link to="/add" className="btn primary">+ {t('newTransaction')}</Link>
       </nav>
       <main className="content">
@@ -36,13 +38,14 @@ function Shell() {
           <Route path="/budgets" element={<Budgets />} />
           <Route path="/credit" element={<Credit />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/bills" element={<Bills />} />
         </Routes>
       </main>
-      <nav className="tabbar" aria-label="Menu">
+      {!onAdd && <nav className="tabbar" aria-label="Menu">
         {items.slice(0, 2).map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
         <Link to="/add" className="fab" aria-label={t('newTransaction')}><Icon d={ICONS.plus} size={26} /></Link>
         {items.slice(3, 5).map(([to, label, d]) => <NavLink key={to} to={to}><Icon d={d} />{label}</NavLink>)}
-      </nav>
+      </nav>}
     </div>
   )
 }
@@ -57,7 +60,7 @@ function Root() {
     return () => data.subscription.unsubscribe()
   }, [])
   if (!supabase) return <DataProvider store={demoStore}><Shell /></DataProvider>
-  if (session === undefined) return <div className="page center muted">…</div>
+  if (session === undefined) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (!session) return <Login />
   return <DataProvider store={sbStore!}><Shell /></DataProvider>
 }

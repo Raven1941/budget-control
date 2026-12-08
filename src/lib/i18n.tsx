@@ -27,6 +27,19 @@ const en = {
   s_manual: 'Manual', s_cibc_email: 'CIBC alert', s_receipt: 'Receipt scan', s_pdf: 'PDF invoice', s_csv: 'CSV import',
   required: 'Please fill in this field', saved: 'Saved', error: 'Something went wrong: {e}', month: 'Month', members: 'Family members', accounts: 'Accounts',
   overLimitWarn: 'Over 75% of limit used', promoEnds: '0% promo ends {d}',
+  appearance: 'Appearance', themeAuto: 'Auto', themeLight: 'Light', themeDark: 'Dark', hello: 'Hello, {n}',
+  spendingByCategory: 'Spending by category', last6Months: 'Last 6 months', expenses: 'Expenses', exportCsv: 'Export CSV',
+  filters: 'Filters', anyCategory: 'All categories', anyAccount: 'All accounts', anyMember: 'Everyone', thisMonthOnly: 'This month only',
+  shown: '{n} shown', outTotal: 'Out {x}', inTotal: 'In {x}', noResults: 'Nothing found', noTxYet: 'No transactions yet. Tap + to add the first one.',
+  scan: 'Scan', soon: 'soon', addToHome: 'Tip: on iPhone tap Share, then "Add to Home Screen" to open this like an app.', general: 'General', data: 'Data',
+  vsLastMonth: '{x} vs last month', topCategory: 'Top category',
+  nav_bills: 'Bills', bills: 'Bills and recurring', upcoming: 'Upcoming', next30: 'Next 30 days', recurringList: 'Recurring payments',
+  addRecurring: 'Add recurring payment', name: 'Name', frequency: 'How often', firstDate: 'Next date', markPaid: 'Paid', skip: 'Skip',
+  f_weekly: 'Weekly', f_biweekly: 'Every 2 weeks', f_monthly: 'Monthly', f_quarterly: 'Every 3 months', f_yearly: 'Yearly',
+  overdue: 'Overdue', today: 'Today', tomorrow: 'Tomorrow', inDays: 'in {n} days', perMonth: '{x} / month', paused: 'Paused', pause: 'Pause', resume: 'Resume',
+  billsDue: 'Bills due (30 days)', incomeExpected: 'Income expected', noRecurring: 'No recurring payments yet. Add rent, salary, phone, subscriptions.',
+  needsMigration: 'Recurring payments need a one-time database update. In Supabase open SQL Editor, paste the file supabase/migrations/0002_recurring.sql and press Run.',
+  creditPayment: 'Credit payment', recordedPaid: 'Recorded {n}', upcomingBills: 'Upcoming bills', fromRecurring: 'Make it recurring',
 }
 type Dict = typeof en
 const ru: Dict = {
@@ -55,6 +68,19 @@ const ru: Dict = {
   s_manual: 'Вручную', s_cibc_email: 'Уведомление CIBC', s_receipt: 'Скан чека', s_pdf: 'PDF-счёт', s_csv: 'Импорт CSV',
   required: 'Заполните это поле', saved: 'Сохранено', error: 'Ошибка: {e}', month: 'Месяц', members: 'Члены семьи', accounts: 'Счета',
   overLimitWarn: 'Использовано более 75% лимита', promoEnds: 'Льготный период до {d}',
+  appearance: 'Оформление', themeAuto: 'Авто', themeLight: 'Светлая', themeDark: 'Тёмная', hello: 'Привет, {n}',
+  spendingByCategory: 'Расходы по категориям', last6Months: 'Последние 6 месяцев', expenses: 'Расходы', exportCsv: 'Экспорт CSV',
+  filters: 'Фильтры', anyCategory: 'Все категории', anyAccount: 'Все счета', anyMember: 'Все', thisMonthOnly: 'Только этот месяц',
+  shown: 'Показано: {n}', outTotal: 'Расход {x}', inTotal: 'Доход {x}', noResults: 'Ничего не найдено', noTxYet: 'Операций пока нет. Нажмите +, чтобы добавить первую.',
+  scan: 'Скан', soon: 'скоро', addToHome: 'Совет: на iPhone нажмите «Поделиться», затем «На экран „Домой“», чтобы открывать как приложение.', general: 'Общие', data: 'Данные',
+  vsLastMonth: '{x} к прошлому месяцу', topCategory: 'Главная категория',
+  nav_bills: 'Счета', bills: 'Счета и регулярные платежи', upcoming: 'Ближайшие', next30: 'Следующие 30 дней', recurringList: 'Регулярные платежи',
+  addRecurring: 'Добавить регулярный платёж', name: 'Название', frequency: 'Как часто', firstDate: 'Следующая дата', markPaid: 'Оплачено', skip: 'Пропустить',
+  f_weekly: 'Каждую неделю', f_biweekly: 'Каждые 2 недели', f_monthly: 'Каждый месяц', f_quarterly: 'Каждые 3 месяца', f_yearly: 'Каждый год',
+  overdue: 'Просрочено', today: 'Сегодня', tomorrow: 'Завтра', inDays: 'через {n} дн.', perMonth: '{x} / мес.', paused: 'Пауза', pause: 'Приостановить', resume: 'Возобновить',
+  billsDue: 'К оплате (30 дней)', incomeExpected: 'Ожидаемый доход', noRecurring: 'Регулярных платежей пока нет. Добавьте аренду, зарплату, телефон, подписки.',
+  needsMigration: 'Для регулярных платежей нужно один раз обновить базу. В Supabase откройте SQL Editor, вставьте файл supabase/migrations/0002_recurring.sql и нажмите Run.',
+  creditPayment: 'Платёж по кредиту', recordedPaid: 'Записано: {n}', upcomingBills: 'Ближайшие счета', fromRecurring: 'Сделать регулярным',
 }
 export type TKey = keyof Dict
 const dicts: Record<Lang, Dict> = { en, ru }

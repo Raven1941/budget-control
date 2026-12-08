@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
 import { addMonths, fmtMoney } from '../lib/money'
-import { Bar, Card } from '../components/ui'
+import { Bar, Card, CatIcon } from '../components/ui'
 import { MonthPicker } from '../components/MonthPicker'
 
 export default function Budgets() {
@@ -29,6 +29,13 @@ export default function Budgets() {
   return (
     <div className="page">
       <header className="page-head"><MonthPicker /></header>
+      {summary && (
+        <div className="hero">
+          <div className="muted-inv small">{t('monthlyLimit')}</div>
+          <div className="hero-num md">{fmtMoney(summary.spent, lang)} <span className="muted-inv" style={{ fontSize: 16, fontWeight: 600 }}>/ {fmtMoney(summary.totalBudget, lang)}</span></div>
+          <Bar pct={summary.totalBudget ? (summary.spent / summary.totalBudget) * 100 : 0} tone={summary.spent > summary.totalBudget ? 'over' : 'ok'} />
+        </div>
+      )}
       {canEdit && <button type="button" className="btn" onClick={copyLast}>{t('copyLastMonth')}</button>}
       <Card>
         <h2>{t('budgets')}</h2>
@@ -36,12 +43,12 @@ export default function Budgets() {
           const l = limit(c.id) ?? 0, s = spent(c.id), pct = l > 0 ? (s / l) * 100 : 0
           return (
             <div key={c.id} className="cat-line">
-              <div className="row-between">
-                <span className="strong">{catName(c, lang)}</span>
-                <span className="muted small">{fmtMoney(s, lang)}</span>
-              </div>
-              <div className="row-between gap">
-                <Bar pct={pct} tone={s > l && l > 0 ? 'over' : pct >= 90 ? 'warn' : 'ok'} />
+              <div className="cat-head">
+                <CatIcon category={c} size="sm" />
+                <div className="grow">
+                  <div className="row-between"><span className="strong ellipsis">{catName(c, lang)}</span><span className={`small ${s > l && l > 0 ? 'text-over strong' : 'muted'}`}>{fmtMoney(s, lang)}</span></div>
+                  <Bar pct={pct} tone={s > l && l > 0 ? 'over' : pct >= 90 ? 'warn' : 'ok'} />
+                </div>
                 <input className="budget-input" aria-label={`${t('monthlyLimit')} ${catName(c, lang)}`} inputMode="decimal" disabled={!canEdit}
                   value={draft[c.id] ?? (l ? String(l) : '')} placeholder="0" onChange={(e) => setDraft({ ...draft, [c.id]: e.target.value })} onBlur={() => saveOne(c.id)} />
               </div>

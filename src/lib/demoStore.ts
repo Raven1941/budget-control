@@ -1,11 +1,12 @@
 import type { DataStore, Rule } from './store'
-import type { Account, Budget, Category, Household, Member, Transaction } from './types'
+import type { Account, Budget, Category, Household, Member, Recurring, Transaction } from './types'
+import { firstOnOrAfter } from './recurring'
 import { monthStart, toISODate, addMonths } from './money'
 
 /* Demo data kept in the browser (localStorage) so the app can be tried before Supabase is connected. */
 
 const KEY = 'family-budget-demo-v1'
-interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[] }
+interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[] }
 
 const uid = () => crypto.randomUUID()
 
@@ -62,9 +63,25 @@ function seed(): DB {
       { user_id: 'me', display_name: 'Yevhenii', role: 'owner', language: 'en' },
       { user_id: 'partner', display_name: 'Partner', role: 'member', language: 'en' },
     ],
-    accounts, categories, budgets, transactions,
+    accounts, categories, budgets, transactions, recurring: demoRecurring(m),
     rules: [{ pattern: 'costco', category_id: 'groceries' }, { pattern: 'sobeys', category_id: 'groceries' }, { pattern: 'irving', category_id: 'transport' }],
   }
+}
+
+function demoRecurring(m: string): Recurring[] {
+  const today = toISODate(new Date())
+  const r = (id: string, name: string, o: Partial<Recurring> & Pick<Recurring, 'amount' | 'start_date'>): Recurring => {
+    const x: Recurring = { id, name, direction: 'expense', account_id: 'chq', to_account_id: null, category_id: null, currency: 'CAD', frequency: 'monthly', next_date: o.start_date, active: true, ...o }
+    return { ...x, next_date: firstOnOrAfter(x.start_date, x.frequency, today) }
+  }
+  const prev = addMonths(m, -1)
+  return [
+    r('rent', 'Rent', { amount: 1950, start_date: addMonths(m, 1), category_id: 'housing' }),
+    r('power', 'Nova Scotia Power', { amount: 190, start_date: prev.slice(0, 8) + '18', category_id: 'utilities' }),
+    r('phone', 'Bell mobile', { amount: 85, start_date: prev.slice(0, 8) + '12', category_id: 'utilities', account_id: 'visa' }),
+    r('netflix', 'Netflix', { amount: 18.99, start_date: prev.slice(0, 8) + '22', category_id: 'other', account_id: 'visa' }),
+    r('pay', 'Payroll deposit', { amount: 2112.5, direction: 'income', frequency: 'biweekly', start_date: m.slice(0, 8) + '05', category_id: 'salary' }),
+  ]
 }
 
 function load(): DB {
@@ -98,6 +115,10 @@ export const demoStore: DataStore = {
   rules: async () => load().rules,
   addRule: (r) => mut((db) => { db.rules = [...db.rules.filter((x) => x.pattern !== r.pattern), r] }),
   setLanguage: (lang) => mut((db) => { db.members[0].language = lang }),
+  recurring: async () => load().recurring ?? [],
+  addRecurring: (x) => mut((db) => { db.recurring = [...(db.recurring ?? []), { ...x, id: uid() }] }),
+  updateRecurring: (id, p) => mut((db) => { db.recurring = (db.recurring ?? []).map((x) => (x.id === id ? { ...x, ...p } : x)) }),
+  deleteRecurring: (id) => mut((db) => { db.recurring = (db.recurring ?? []).filter((x) => x.id !== id) }),
 }
 
 export const todayISO = () => toISODate(new Date())

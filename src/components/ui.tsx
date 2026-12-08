@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
-import type { Source } from '../lib/types'
+import type { Category, Source } from '../lib/types'
+import { catStyle } from '../lib/catStyle'
 
 export function Icon({ d, size = 22 }: { d: string; size?: number }) {
   return (
@@ -18,6 +19,23 @@ export const ICONS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   scan: 'M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 12h10',
   back: 'M15 18l-6-6 6-6',
+  chev: 'M9 6l6 6-6 6',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  users: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8',
+  globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  filter: 'M3 5h18M6 12h12M10 19h4',
+  calendar: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4',
+  repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
+  wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',
+}
+
+export function CatIcon({ category, size = 'md' }: { category: Pick<Category, 'name_en'> | undefined | null; size?: 'md' | 'sm' }) {
+  const { emoji, color } = catStyle(category)
+  return <span className={`cat-ico ${size === 'sm' ? 'sm' : ''}`} style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }} aria-hidden="true">{emoji}</span>
 }
 
 export function Bar({ pct, tone }: { pct: number; tone: 'ok' | 'warn' | 'over' | 'soft' }) {

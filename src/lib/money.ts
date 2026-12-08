@@ -29,3 +29,6 @@ export function daysInMonth(month: string): number {
   const [y, m] = month.split('-').map(Number)
   return new Date(y, m, 0).getDate()
 }
+
+/** Default exchange rates to CAD; editable per transaction. */
+export const DEFAULT_FX: Record<Currency, number> = { CAD: 1, USD: 1.39, UAH: 0.033 }

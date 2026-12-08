@@ -203,3 +203,23 @@ export function suggestCategory(merchant: string, rules: { pattern: string; cate
     .sort((a, b) => b.pattern.length - a.pattern.length)[0]
   return hit?.category_id ?? null
 }
+
+export interface TrendPoint { month: string; income: number; spent: number }
+
+/** Income and spending (CAD) for the n months ending with `month`, oldest first. Transfers are excluded. */
+export function monthTrend(transactions: Transaction[], month: string, n = 6): TrendPoint[] {
+  const out: TrendPoint[] = []
+  const [y, m] = month.split('-').map(Number)
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(y, m - 1 - i, 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+    let income = 0, spent = 0
+    for (const t of transactions) {
+      if (!inMonth(t, key)) continue
+      if (t.direction === 'income') income += cad(t)
+      else if (t.direction === 'expense') spent += cad(t)
+    }
+    out.push({ month: key, income: round2(income), spent: round2(spent) })
+  }
+  return out
+}
