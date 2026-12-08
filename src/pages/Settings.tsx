@@ -7,6 +7,7 @@ import { supabase, supabaseHost } from '../lib/supabaseStore'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { transactionsCsv, downloadText } from '../lib/csv'
 import { Card, Icon, ICONS } from '../components/ui'
+import { FamilySection } from '../components/Family'
 
 export default function Settings() {
   const { store, members, household, transactions, accounts, categories, me } = useData()
@@ -64,15 +65,7 @@ export default function Settings() {
         <button type="button" className="menu-item" onClick={exportAll}><Icon d={ICONS.download} />{t('exportCsv')}<span className="chev muted small">{transactions.length}</span></button>
       </Card>
 
-      <div className="section-title"><h2>{t('members')}</h2></div>
-      <Card className="menu-list">
-        {members.map((m) => (
-          <div key={m.user_id} className="menu-item" style={{ cursor: 'default' }}>
-            <span className="avatar">{m.display_name.charAt(0).toUpperCase()}</span>
-            <span className="grow">{m.display_name}</span><span className="muted small">{m.role}</span>
-          </div>
-        ))}
-      </Card>
+      <FamilySection />
 
       {store.mode === 'supabase' && (<>
         <div className="section-title"><h2>{t('setPassword')}</h2></div>

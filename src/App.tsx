@@ -18,7 +18,9 @@ import { Login, Onboarding } from './pages/Login'
 function Shell() {
   const { t } = useI18n()
   const { loading, error, refresh } = useData()
-  const onAdd = useLocation().pathname === '/add'
+  const { pathname } = useLocation()
+  const onAdd = pathname === '/add'
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
   const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar]]

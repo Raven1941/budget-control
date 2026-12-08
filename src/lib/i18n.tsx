@@ -41,6 +41,14 @@ const en = {
   billsDue: 'Bills due (30 days)', incomeExpected: 'Income expected', noRecurring: 'No recurring payments yet. Add rent, salary, phone, subscriptions.',
   needsMigration: 'Recurring payments need a one-time database update. In Supabase open SQL Editor, paste the file supabase/migrations/0002_recurring.sql and press Run.',
   creditPayment: 'Credit payment', recordedPaid: 'Recorded {n}', upcomingBills: 'Upcoming bills', fromRecurring: 'Make it recurring',
+  family: 'Family', inviteMember: 'Invite family member', inviteHow: 'Send this code or link. When they sign in and enter it, you approve them here.',
+  inviteCode: 'Invite code', copyLink: 'Copy link', copied: 'Copied', share: 'Share', revoke: 'Cancel invite', validUntil: 'Valid until {d}',
+  onlyEmail: 'Only for this email (optional)', role_owner: 'Owner', role_member: 'Can edit', role_viewer: 'View only', access: 'Access',
+  joinRequests: 'Waiting for your approval', approve: 'Approve', decline: 'Decline', remove: 'Remove', wantsToJoin: '{n} wants to join',
+  newFamily: 'New family', joinFamily: 'Join with code', join: 'Send request', joinHint: 'Ask the family owner for an invite code.',
+  waitingApproval: 'Request sent. The family owner needs to approve you.', checkAgain: 'Check again', declined: 'The owner declined this request. Ask for a new code.',
+  needsMigration3: 'Family invites need a one-time database update: run supabase/migrations/0003_family_invites.sql in Supabase SQL Editor.',
+  shareText: 'Join our family budget. Open the link, sign in, and enter code {c}', you: 'you', confirmRemove: 'Remove {n} from the family?',
 }
 type Dict = typeof en
 const ru: Dict = {
@@ -83,6 +91,14 @@ const ru: Dict = {
   billsDue: 'К оплате (30 дней)', incomeExpected: 'Ожидаемый доход', noRecurring: 'Регулярных платежей пока нет. Добавьте аренду, зарплату, телефон, подписки.',
   needsMigration: 'Для регулярных платежей нужно один раз обновить базу. В Supabase откройте SQL Editor, вставьте файл supabase/migrations/0002_recurring.sql и нажмите Run.',
   creditPayment: 'Платёж по кредиту', recordedPaid: 'Записано: {n}', upcomingBills: 'Ближайшие счета', fromRecurring: 'Сделать регулярным',
+  family: 'Семья', inviteMember: 'Пригласить члена семьи', inviteHow: 'Отправьте этот код или ссылку. Когда человек войдёт и введёт код, вы подтвердите его здесь.',
+  inviteCode: 'Код приглашения', copyLink: 'Копировать ссылку', copied: 'Скопировано', share: 'Поделиться', revoke: 'Отменить приглашение', validUntil: 'Действует до {d}',
+  onlyEmail: 'Только для этой почты (необязательно)', role_owner: 'Владелец', role_member: 'Может изменять', role_viewer: 'Только просмотр', access: 'Доступ',
+  joinRequests: 'Ждут вашего подтверждения', approve: 'Принять', decline: 'Отклонить', remove: 'Удалить', wantsToJoin: '{n} хочет присоединиться',
+  newFamily: 'Новая семья', joinFamily: 'Войти по коду', join: 'Отправить запрос', joinHint: 'Попросите у владельца семьи код приглашения.',
+  waitingApproval: 'Запрос отправлен. Владелец семьи должен вас подтвердить.', checkAgain: 'Проверить снова', declined: 'Владелец отклонил запрос. Попросите новый код.',
+  needsMigration3: 'Для приглашений нужно один раз обновить базу: выполните supabase/migrations/0003_family_invites.sql в Supabase SQL Editor.',
+  shareText: 'Присоединяйся к нашему семейному бюджету. Открой ссылку, войди и введи код {c}', you: 'вы', confirmRemove: 'Удалить {n} из семьи?',
 }
 export type TKey = keyof Dict
 const dicts: Record<Lang, Dict> = { en, ru }

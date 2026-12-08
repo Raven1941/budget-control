@@ -6,17 +6,14 @@ export interface Slice { label: string; value: number; color: string; extra?: st
 export function Donut({ slices, total, center, size = 132 }: { slices: Slice[]; total: string; center: string; size?: number }) {
   const sum = slices.reduce((s, x) => s + x.value, 0)
   const r = 52, c = 2 * Math.PI * r, gap = slices.length > 1 ? 2.5 : 0
-  let off = 0
+  const offs = slices.map((_, i) => slices.slice(0, i).reduce((a, x) => a + (sum ? (x.value / sum) * c : 0), 0))
   return (
     <svg className="donut" width={size} height={size} viewBox="0 0 132 132" role="img" aria-label={`${center} ${total}`}>
       <circle cx="66" cy="66" r={r} fill="none" stroke="var(--soft)" strokeWidth="16" />
-      {sum > 0 && slices.map((s) => {
-        const len = (s.value / sum) * c
-        const el = <circle key={s.label} cx="66" cy="66" r={r} fill="none" stroke={s.color} strokeWidth="16" strokeLinecap="butt"
-          strokeDasharray={`${Math.max(0, len - gap)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 66 66)" />
-        off += len
-        return el
-      })}
+      {sum > 0 && slices.map((s, i) => (
+        <circle key={s.label} cx="66" cy="66" r={r} fill="none" stroke={s.color} strokeWidth="16" strokeLinecap="butt"
+          strokeDasharray={`${Math.max(0, (s.value / sum) * c - gap)} ${c}`} strokeDashoffset={-offs[i]} transform="rotate(-90 66 66)" />
+      ))}
       <text x="66" y="62" textAnchor="middle" className="donut-center">{center}</text>
       <text x="66" y="82" textAnchor="middle" className="donut-total">{total}</text>
     </svg>
