@@ -1,16 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { supabase } from '../lib/supabaseStore'
-import { useI18n } from '../lib/i18n'
+import { joinWithInvite, supabase } from '../lib/supabaseStore'
+import { useI18n, type TKey } from '../lib/i18n'
 import { Field } from '../components/ui'
 import { useData } from '../lib/data'
 import { joinErrorKey } from '../lib/joinErrors'
 
 export function Login() {
   const { t, lang, setLang } = useI18n()
-  const [method, setMethod] = useState<'password' | 'code'>('password')
+  const [method, setMethod] = useState<'password' | 'code' | 'invite'>(localStorage.getItem('joinCode') ? 'invite' : 'password')
   // Opened from an invite link: most likely a new person, so start on "Create account".
-  const invited = !!localStorage.getItem('joinCode')
-  const [signUp, setSignUp] = useState(invited)
+  const [signUp, setSignUp] = useState(false)
+  const [inv, setInv] = useState({ name: '', code: localStorage.getItem('joinCode') ?? '' })
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -46,6 +46,23 @@ export function Login() {
     }
   }
 
+  async function submitInvite(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setErr(null); setInfo(null)
+    try {
+      await joinWithInvite({ code: inv.code.trim(), email: email.trim(), password, name: inv.name.trim(), lang })
+      localStorage.removeItem('joinCode')
+      const r = await sb.auth.signInWithPassword({ email: email.trim(), password })
+      if (r.error) setErr(friendly(r.error.message))
+      // Signed in: the app now shows "waiting for approval" until the owner approves.
+    } catch (e2) {
+      const c = (e2 as Error).message
+      const keys: Record<string, TKey> = { invite: 'errCodeInvalid', email: 'errCodeEmail', account_exists: 'errAccountExists', password: 'passwordMin', needs_migration_6: 'errJoinSetup', not_deployed: 'errJoinSetup', bad_request: 'errJoinFields' }
+      setErr(keys[c] ? t(keys[c]) : t('error', { e: c }))
+      if (c === 'account_exists') setMethod('password')
+    } finally { setBusy(false) }
+  }
+
   async function sendCode(e: FormEvent) {
     e.preventDefault()
     if (await run(() => sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } }))) setCodeSent(true)
@@ -63,13 +80,24 @@ export function Login() {
       <div className="auth-hero">
         <img src="/favicon.svg" alt="" width={72} height={72} style={{ borderRadius: 22, boxShadow: 'var(--shadow-lg)' }} />
         <h1>{t('appName')}</h1>
-        <div className="muted">{signUp ? t('createAccount') : t('signIn')}</div>
-        {invited && <p className="note" style={{ margin: '8px 0 0' }}>{t('invitedHint')}</p>}
+        <div className="muted">{method === 'invite' ? t('joinNow') : signUp ? t('createAccount') : t('signIn')}</div>
       </div>
       <div className="segmented" role="tablist">
         <button type="button" role="tab" aria-selected={method === 'password'} className={method === 'password' ? 'on' : ''} onClick={() => setMethod('password')}>{t('byPassword')}</button>
         <button type="button" role="tab" aria-selected={method === 'code'} className={method === 'code' ? 'on' : ''} onClick={() => { setMethod('code'); setSignUp(false) }}>{t('byCode')}</button>
+        <button type="button" role="tab" aria-selected={method === 'invite'} className={method === 'invite' ? 'on' : ''} onClick={() => { setMethod('invite'); setErr(null) }}>{t('byInvite')}</button>
       </div>
+
+      {method === 'invite' && (
+        <form className="form" onSubmit={submitInvite}>
+          <p className="note" style={{ margin: 0 }}>{t('inviteFormHint')}</p>
+          <Field label={t('yourName')}><input required autoComplete="given-name" value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} /></Field>
+          <Field label={t('email')}><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <Field label={`${t('password')} (${t('passwordMin')})`}><input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <Field label={t('inviteCode')}><input required value={inv.code} onChange={(e) => setInv({ ...inv, code: e.target.value.toUpperCase() })} placeholder="A1B2C3D4" autoCapitalize="characters" style={{ letterSpacing: '.15em', fontWeight: 700 }} /></Field>
+          <button type="submit" className="btn primary lg" disabled={busy}>{t('joinNow')}</button>
+        </form>
+      )}
 
       {method === 'password' && (
         <form className="form" onSubmit={submitPassword}>
