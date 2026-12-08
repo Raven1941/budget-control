@@ -61,6 +61,7 @@ export default function Settings() {
       <Card className="menu-list">
         <Link to="/budgets" className="menu-item"><Icon d={ICONS.pie} />{t('budgets')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/bills" className="menu-item"><Icon d={ICONS.calendar} />{t('bills')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
+        <Link to="/receipts" className="menu-item"><Icon d={ICONS.receipt} />{t('receipts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/credit" className="menu-item"><Icon d={ICONS.card} />{t('creditAndDebts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <button type="button" className="menu-item" onClick={exportAll}><Icon d={ICONS.download} />{t('exportCsv')}<span className="chev muted small">{transactions.length}</span></button>
       </Card>

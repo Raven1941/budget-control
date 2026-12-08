@@ -66,7 +66,7 @@ export default function Dashboard() {
 
       <nav className="quick" aria-label="Quick actions">
         <Link to="/add"><span className="q-ico"><Icon d={ICONS.plus} /></span>{t('expense')}</Link>
-        <Link to="/add?type=income"><span className="q-ico"><Icon d={ICONS.wallet} /></span>{t('incomeF')}</Link>
+        <Link to="/scan"><span className="q-ico"><Icon d={ICONS.camera} /></span>{t('scan')}</Link>
         <Link to="/bills"><span className="q-ico"><Icon d={ICONS.calendar} /></span>{t('nav_bills')}</Link>
         <Link to="/budgets"><span className="q-ico"><Icon d={ICONS.pie} /></span>{t('nav_budgets')}</Link>
       </nav>

@@ -117,3 +117,35 @@ export interface JoinRequest {
   status: 'pending' | 'approved' | 'declined'
   created_at: string
 }
+
+export interface ReceiptItem { name: string; quantity: number | null; unit_price: number | null; total: number | null }
+
+/** What a scan reads off a receipt or invoice. Every field may be missing; the user checks it before saving. */
+export interface ScanResult {
+  doc_type: 'receipt' | 'invoice' | 'other'
+  merchant: string | null
+  address: string | null
+  purchase_date: string | null // YYYY-MM-DD
+  purchase_time: string | null // HH:MM
+  currency: Currency | null
+  subtotal: number | null
+  tax: number | null
+  total: number | null
+  payment_method: string | null
+  card_last4: string | null
+  items: ReceiptItem[]
+  category_hint: string | null // English category name
+  language: string | null
+}
+
+export interface Receipt extends Omit<ScanResult, 'category_hint' | 'currency'> {
+  id: string
+  transaction_id: string | null
+  file_path: string
+  file_type: string
+  currency: Currency
+  category_id: string | null
+  note: string | null
+  created_at: string
+}
+export type NewReceipt = Omit<Receipt, 'id' | 'created_at'>

@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, Household, Member, NewAccount, Invite, JoinRequest, NewRecurring, NewTransaction, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, Household, Member, NewAccount, Invite, JoinRequest, NewReceipt, ScanResult, NewRecurring, Receipt, NewTransaction, Recurring, Transaction } from './types'
 
 export interface Rule { pattern: string; category_id: string }
 
@@ -36,4 +36,15 @@ export interface DataStore {
   /** For a signed-in user without a family. Returns 'pending' or 'member'. */
   requestJoin(code: string, name: string, lang: 'en' | 'ru'): Promise<'pending' | 'member'>
   myJoinRequest(): Promise<JoinRequest | null>
+  /** null = receipts not set up yet (migration 0004 not run). */
+  receipts(): Promise<Receipt[] | null>
+  uploadReceiptFile(file: Blob, type: string): Promise<string>
+  receiptFileUrl(path: string): Promise<string>
+  addReceipt(r: NewReceipt): Promise<string>
+  updateReceipt(id: string, patch: Partial<Receipt>): Promise<void>
+  deleteReceipt(r: Receipt): Promise<void>
+  /** Returns the id of the new transaction. */
+  addTransactionReturningId(t: NewTransaction): Promise<string>
+  /** Read an uploaded receipt with AI. Throws Error('no_key' | 'quota' | 'not_deployed' | ...). */
+  scanReceipt(path: string, categories: string[]): Promise<ScanResult>
 }

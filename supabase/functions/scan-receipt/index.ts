@@ -1,0 +1,108 @@
+// Supabase Edge Function: scan-receipt
+// Reads a receipt photo or PDF invoice that the app uploaded to the private "receipts" bucket,
+// asks Google Gemini (free tier) to pull out the store, date, totals and items, and returns JSON.
+// Nothing is saved here: the app shows the result to the user, who checks it and saves.
+//
+// Setup (once): Supabase Dashboard -> Edge Functions -> Deploy a new function -> Via editor,
+// name it  scan-receipt , paste this file, Deploy. Then Edge Functions -> Secrets -> add
+// GEMINI_API_KEY (from https://aistudio.google.com/api-keys). Optional: GEMINI_MODEL.
+
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { GoogleGenAI } from 'npm:@google/genai@3.8.0'
+
+const MODEL = Deno.env.get('GEMINI_MODEL') || 'gemini-3.8-flash'
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+const num = { type: ['number', 'null'] }
+const str = { type: ['string', 'null'] }
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    doc_type: { type: 'string', enum: ['receipt', 'invoice', 'other'] },
+    merchant: { ...str, description: 'Store or company name as people call it, e.g. "Sobeys", "Costco", "Nova Scotia Power"' },
+    address: { ...str, description: 'Store street address and city, one line' },
+    purchase_date: { ...str, description: 'Date of purchase (receipt) or bill date (invoice), YYYY-MM-DD' },
+    purchase_time: { ...str, description: 'HH:MM, 24-hour' },
+    currency: { type: ['string', 'null'], enum: ['CAD', 'USD', 'UAH', null] },
+    subtotal: num,
+    tax: { ...num, description: 'All taxes added together (HST, GST, PST, НДС)' },
+    total: { ...num, description: 'Amount actually paid / amount due' },
+    payment_method: { ...str, description: 'visa, mastercard, amex, debit, cash, or other' },
+    card_last4: { ...str, description: 'Last 4 digits of the card if printed' },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, quantity: num, unit_price: num, total: num },
+        required: ['name', 'quantity', 'unit_price', 'total'],
+      },
+    },
+    category_hint: { ...str, description: 'Best matching category from the list given, exactly as written, or null' },
+    language: { type: ['string', 'null'], enum: ['en', 'ru', 'uk', 'fr', 'other', null] },
+  },
+  required: ['doc_type', 'merchant', 'address', 'purchase_date', 'purchase_time', 'currency', 'subtotal', 'tax', 'total',
+    'payment_method', 'card_last4', 'items', 'category_hint', 'language'],
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return reply({ error: 'method' }, 405)
+
+  const apiKey = Deno.env.get('GEMINI_API_KEY')
+  if (!apiKey) return reply({ error: 'no_key' }, 500)
+
+  // Act as the signed-in user, so storage rules decide which files can be read.
+  const key = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || ''
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, key, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+  })
+  const { data: user } = await sb.auth.getUser()
+  if (!user?.user) return reply({ error: 'auth' }, 401)
+
+  let body: { path?: string; categories?: string[] }
+  try { body = await req.json() } catch { return reply({ error: 'bad_request' }, 400) }
+  if (!body.path) return reply({ error: 'bad_request' }, 400)
+
+  const file = await sb.storage.from('receipts').download(body.path)
+  if (file.error || !file.data) return reply({ error: 'file' }, 404)
+  const mime = file.data.type || (body.path.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg')
+  const data = toBase64(new Uint8Array(await file.data.arrayBuffer()))
+  const cats = (body.categories ?? []).slice(0, 60).join(', ')
+
+  const prompt = `Read this ${mime === 'application/pdf' ? 'document' : 'photo'}. It is a shop receipt or a bill/invoice, in English, Russian, Ukrainian or French, usually from Canada (Nova Scotia).
+Fill every field of the JSON schema from what is printed. Use null when something is not printed or unreadable; never invent values.
+Amounts are plain numbers (12.34), positive. Dates as YYYY-MM-DD; Canadian receipts often print MM/DD/YY.
+items: each purchased line (skip totals, taxes, payments, change, savings lines), at most 60.
+category_hint must be one of: ${cats || 'Groceries, Household, Eating out, Transport and fuel, Health and pharmacy, Utilities, Other'}.`
+
+  try {
+    const ai = new GoogleGenAI({ apiKey })
+    const r = await ai.interactions.create({
+      model: MODEL,
+      input: [
+        { type: 'text', text: prompt },
+        mime === 'application/pdf' ? { type: 'document', data, mime_type: 'application/pdf' } : { type: 'image', data, mime_type: mime },
+      ],
+      response_format: { type: 'text', mime_type: 'application/json', schema: SCHEMA },
+      generation_config: { thinking_level: 'low' },
+    })
+    const out = JSON.parse(r.output_text ?? '{}')
+    return reply({ result: out, model: MODEL })
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e)
+    if (/429|quota|rate/i.test(msg)) return reply({ error: 'quota' }, 429)
+    return reply({ error: 'ai', detail: msg.slice(0, 300) }, 502)
+  }
+})

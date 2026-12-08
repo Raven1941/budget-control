@@ -1,12 +1,12 @@
 import type { DataStore, Rule } from './store'
-import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
 import { firstOnOrAfter } from './recurring'
 import { monthStart, toISODate, addMonths } from './money'
 
 /* Demo data kept in the browser (localStorage) so the app can be tried before Supabase is connected. */
 
 const KEY = 'family-budget-demo-v1'
-interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[]; invites?: Invite[]; requests?: JoinRequest[] }
+interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[]; invites?: Invite[]; requests?: JoinRequest[]; receipts?: Receipt[] }
 
 const uid = () => crypto.randomUUID()
 
@@ -94,6 +94,8 @@ function load(): DB {
 function save(db: DB) { localStorage.setItem(KEY, JSON.stringify(db)) }
 const mut = (fn: (db: DB) => void) => { const db = load(); fn(db); save(db); return Promise.resolve() }
 
+const demoFiles = new Map<string, string>()
+
 export function resetDemo() { localStorage.removeItem(KEY) }
 
 export const demoStore: DataStore = {
@@ -137,6 +139,27 @@ export const demoStore: DataStore = {
   removeMember: (userId) => mut((db) => { db.members = db.members.filter((m) => m.user_id !== userId || m.role === 'owner') }),
   requestJoin: async () => 'member',
   myJoinRequest: async () => null,
+  receipts: async () => load().receipts ?? [],
+  uploadReceiptFile: async (file) => {
+    // demo: keep the (already shrunk) file as a data URL in this browser
+    const url = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(file) })
+    const id = uid(); demoFiles.set(id, url)
+    try { localStorage.setItem('demo-file-' + id, url) } catch { /* storage full: keep in memory */ }
+    return id
+  },
+  receiptFileUrl: async (path) => demoFiles.get(path) ?? localStorage.getItem('demo-file-' + path) ?? '',
+  addReceipt: async (x) => { const id = uid(); await mut((db) => { db.receipts = [{ ...x, id, created_at: new Date().toISOString() }, ...(db.receipts ?? [])] }); return id },
+  updateReceipt: (id, p) => mut((db) => { db.receipts = (db.receipts ?? []).map((x) => (x.id === id ? { ...x, ...p } : x)) }),
+  deleteReceipt: (x) => mut((db) => { db.receipts = (db.receipts ?? []).filter((y) => y.id !== x.id); localStorage.removeItem('demo-file-' + x.file_path) }),
+  addTransactionReturningId: async (t) => { const id = uid(); await mut((db) => { db.transactions.push({ ...t, id }) }); return id },
+  scanReceipt: async () => {
+    await new Promise((r) => setTimeout(r, 1200))
+    return {
+      doc_type: 'receipt', merchant: 'Sobeys', address: '1595 Bedford Hwy, Bedford NS', purchase_date: toISODate(new Date()), purchase_time: '14:32',
+      currency: 'CAD', subtotal: 16.36, tax: 2.17, total: 18.53, payment_method: 'visa', card_last4: '1234', category_hint: 'Groceries', language: 'en',
+      items: [{ name: '2% Milk 4L', quantity: 1, unit_price: 6.49, total: 6.49 }, { name: 'Bananas 1.2 kg', quantity: null, unit_price: null, total: 1.89 }, { name: 'Cheerios', quantity: 2, unit_price: 3.99, total: 7.98 }],
+    }
+  },
   deleteRecurring: (id) => mut((db) => { db.recurring = (db.recurring ?? []).filter((x) => x.id !== id) }),
 }
 

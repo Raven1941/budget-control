@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
 import { suggestCategory } from '../lib/budget'
@@ -7,7 +7,7 @@ import { todayISO } from '../lib/demoStore'
 import { isCredit } from '../lib/types'
 import type { Currency, Direction, NewTransaction } from '../lib/types'
 import { DEFAULT_FX } from '../lib/money'
-import { CatIcon, Field } from '../components/ui'
+import { CatIcon, Field, Icon, ICONS } from '../components/ui'
 
 
 export default function AddTransaction() {
@@ -72,7 +72,7 @@ export default function AddTransaction() {
       <header className="page-head">
         <button type="button" className="link strong" onClick={() => nav(-1)}>{t('cancel')}</button>
         <h1 className="h-sm">{editing ? t('edit') : t('newTransaction')}</h1>
-        <span style={{ width: 52 }} />
+        {editing ? <span style={{ width: 52 }} /> : <Link to="/scan" className="icon-btn" aria-label={t('scanReceipt')}><Icon d={ICONS.camera} /></Link>}
       </header>
       <div className="segmented" role="tablist">
         {tabs.map(([d, label]) => (

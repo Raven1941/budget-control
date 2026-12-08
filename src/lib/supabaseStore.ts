@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { DataStore } from './store'
-import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Recurring, Transaction } from './types'
+import { normalizeScan } from './receipts'
+import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
 
 // The project URL and the publishable (anon) key are public by design: they ship to every browser,
 // and Row Level Security in the database protects the data. They are kept here as defaults so the
@@ -98,6 +99,37 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
       const r = await sb.from('join_requests').select('id,user_id,email,display_name,role,status,created_at').eq('user_id', u.user?.id ?? '').order('created_at', { ascending: false }).limit(1)
       if (r.error) return null
       return (r.data as JoinRequest[])[0] ?? null
+    },
+    receipts: async () => {
+      const r = await sb.from('receipts').select('*').eq('household_id', await householdId()).order('purchase_date', { ascending: false, nullsFirst: false }).limit(2000)
+      if (r.error) { if (MISSING.test(r.error.message)) return null; throw new Error(r.error.message) }
+      const n = (v: unknown) => (v == null ? null : Number(v))
+      return (r.data as Record<string, unknown>[]).map((x) => ({ ...(x as unknown as Receipt), subtotal: n(x.subtotal), tax: n(x.tax), total: n(x.total) }))
+    },
+    uploadReceiptFile: async (file, type) => {
+      const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : 'jpg'
+      const path = `${await householdId()}/${crypto.randomUUID()}.${ext}`
+      ok(await sb.storage.from('receipts').upload(path, file, { contentType: type, upsert: false }))
+      return path
+    },
+    receiptFileUrl: async (path) => (ok(await sb.storage.from('receipts').createSignedUrl(path, 3600)) as { signedUrl: string }).signedUrl,
+    addReceipt: async (x) => (ok(await sb.from('receipts').insert({ ...x, household_id: await householdId() }).select('id').single()) as { id: string }).id,
+    updateReceipt: async (id, p) => { ok(await sb.from('receipts').update(p).eq('id', id)) },
+    deleteReceipt: async (x) => {
+      ok(await sb.from('receipts').delete().eq('id', x.id))
+      await sb.storage.from('receipts').remove([x.file_path])
+    },
+    addTransactionReturningId: async (t) => (ok(await sb.from('transactions').insert({ ...t, household_id: await householdId() }).select('id').single()) as { id: string }).id,
+    scanReceipt: async (path, categories) => {
+      const { data, error } = await sb.functions.invoke('scan-receipt', { body: { path, categories } })
+      if (error) {
+        // FunctionsHttpError carries the JSON body; FunctionsFetchError means the function isn't deployed / reachable
+        let code = 'not_deployed'
+        const ctx = (error as { context?: Response }).context
+        if (ctx && typeof ctx.json === 'function') { try { code = (await ctx.json()).error ?? code } catch { /* keep */ } }
+        throw new Error(code)
+      }
+      return normalizeScan((data as { result: unknown }).result)
     },
     setLanguage: async (lang) => {
       const { data: u } = await sb.auth.getUser()
