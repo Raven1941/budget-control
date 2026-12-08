@@ -5,25 +5,84 @@ import { Field } from '../components/ui'
 
 export function Login() {
   const { t, lang, setLang } = useI18n()
+  const [method, setMethod] = useState<'password' | 'code'>('password')
+  const [signUp, setSignUp] = useState(false)
   const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
+  const [info, setInfo] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } })
-    if (error) setErr(error.message); else setSent(true)
+  const [busy, setBusy] = useState(false)
+  const sb = supabase!
+
+  async function run(fn: () => Promise<{ error: { message: string } | null }>) {
+    setBusy(true); setErr(null); setInfo(null)
+    try { const { error } = await fn(); if (error) setErr(error.message); return !error } finally { setBusy(false) }
   }
+
+  async function submitPassword(e: FormEvent) {
+    e.preventDefault()
+    if (signUp) {
+      const ok = await run(async () => {
+        const r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } })
+        if (!r.error && !r.data.session) setInfo(t('checkEmailConfirm'))
+        return r
+      })
+      if (ok) setSignUp(false)
+    } else {
+      await run(() => sb.auth.signInWithPassword({ email, password }))
+    }
+  }
+
+  async function sendCode(e: FormEvent) {
+    e.preventDefault()
+    if (await run(() => sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } }))) setCodeSent(true)
+  }
+
+  async function verifyCode(e: FormEvent) {
+    e.preventDefault()
+    await run(() => sb.auth.verifyOtp({ email, token: code.trim(), type: 'email' }))
+  }
+
   return (
-    <form className="page narrow" onSubmit={submit}>
+    <div className="page narrow">
       <div className="row-between"><h1>{t('appName')}</h1>
         <button type="button" className="btn sm" onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}>{lang === 'en' ? 'RU' : 'EN'}</button></div>
-      <h2>{t('signIn')}</h2>
-      {sent ? <p className="note">{t('linkSent')}</p> : <>
-        <Field label={t('email')}><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        {err && <p className="error" role="alert">{err}</p>}
-        <button type="submit" className="btn primary lg">{t('sendLink')}</button>
-      </>}
-    </form>
+      <h2>{signUp ? t('createAccount') : t('signIn')}</h2>
+      <div className="segmented" role="tablist">
+        <button type="button" role="tab" aria-selected={method === 'password'} className={method === 'password' ? 'on' : ''} onClick={() => setMethod('password')}>{t('byPassword')}</button>
+        <button type="button" role="tab" aria-selected={method === 'code'} className={method === 'code' ? 'on' : ''} onClick={() => { setMethod('code'); setSignUp(false) }}>{t('byCode')}</button>
+      </div>
+
+      {method === 'password' && (
+        <form className="form" onSubmit={submitPassword}>
+          <Field label={t('email')}><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <Field label={signUp ? `${t('password')} (${t('passwordMin')})` : t('password')}>
+            <input type="password" required minLength={signUp ? 8 : undefined} autoComplete={signUp ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <button type="submit" className="btn primary lg" disabled={busy}>{signUp ? t('createAccount') : t('signIn')}</button>
+          <button type="button" className="link strong" onClick={() => { setSignUp(!signUp); setErr(null); setInfo(null) }}>{signUp ? t('haveAccount') : t('newHere')}</button>
+        </form>
+      )}
+
+      {method === 'code' && (!codeSent ? (
+        <form className="form" onSubmit={sendCode}>
+          <Field label={t('email')}><input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <button type="submit" className="btn primary lg" disabled={busy}>{t('sendCode')}</button>
+        </form>
+      ) : (
+        <form className="form" onSubmit={verifyCode}>
+          <p className="note">{t('codeSent')}</p>
+          <Field label={t('code')}><input inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6,8}" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+          <button type="submit" className="btn primary lg" disabled={busy}>{t('verify')}</button>
+          <button type="button" className="link" onClick={() => { setCodeSent(false); setCode('') }}>{t('sendCode')}</button>
+        </form>
+      ))}
+
+      {info && <p className="note">{info}</p>}
+      {err && <p className="error" role="alert">{err}</p>}
+    </div>
   )
 }
 
