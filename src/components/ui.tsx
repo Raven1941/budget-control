@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
-import type { Category, Source } from '../lib/types'
-import { catStyle } from '../lib/catStyle'
+import type { Source } from '../lib/types'
+import { catStyle, type CatLike } from '../lib/catStyle'
 
 export function Icon({ d, size = 22 }: { d: string; size?: number }) {
   return (
@@ -32,12 +32,14 @@ export const ICONS = {
   repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   camera: 'M4 8a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   receipt: 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',
 }
 
-export function CatIcon({ category, size = 'md' }: { category: Pick<Category, 'name_en'> | undefined | null; size?: 'md' | 'sm' }) {
+export function CatIcon({ category, size = 'md' }: { category: CatLike | undefined | null; size?: 'md' | 'sm' | 'lg' }) {
   const { emoji, color } = catStyle(category)
-  return <span className={`cat-ico ${size === 'sm' ? 'sm' : ''}`} style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }} aria-hidden="true">{emoji}</span>
+  if (category?.image_url) return <span className={`cat-ico img ${size}`} aria-hidden="true"><img src={category.image_url} alt="" loading="lazy" /></span>
+  return <span className={`cat-ico ${size}`} style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }} aria-hidden="true">{emoji}</span>
 }
 
 export function Bar({ pct, tone }: { pct: number; tone: 'ok' | 'warn' | 'over' | 'soft' }) {

@@ -154,6 +154,9 @@ button, input, select { font: inherit; color: inherit; }
 /* category icon */
 .cat-ico { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
 .cat-ico.sm { width: 34px; height: 34px; border-radius: 11px; font-size: 16px; }
+.cat-ico.lg { width: 64px; height: 64px; border-radius: 20px; font-size: 32px; }
+.cat-ico.img { overflow: hidden; padding: 0; background: var(--soft); }
+.cat-ico.img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* transactions */
 .tx-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--soft); font-size: 14px; }
@@ -289,3 +292,19 @@ button, input, select { font: inherit; color: inherit; }
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--soft); font-size: 14px; }
 .kv:last-child { border-bottom: 0; }
 .kv .strong { text-align: right; }
+
+/* Categories */
+.field-label { font-size: 13px; color: var(--muted); font-weight: 500; margin-bottom: -4px; }
+.cat-preview { display: flex; align-items: center; gap: 14px; padding: 4px 0; font-size: 18px; }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; max-height: 236px; overflow-y: auto; padding: 2px; }
+.emoji-opt { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 22px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.emoji-opt small { font-size: 9px; color: var(--muted); font-weight: 700; margin-top: 1px; }
+.emoji-opt.on { border-color: var(--teal-bright); background: var(--teal-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal-bright) 20%, transparent); }
+.photo-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-pick .btn { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.color-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line); cursor: pointer; color: #fff; font-weight: 800; font-size: 12px; }
+.swatch.on { box-shadow: 0 0 0 2px var(--ink); }
+.cat-tile.add { border-style: dashed; color: var(--teal-ink); text-decoration: none; }
+.cat-tile.add .cat-ico { background: var(--teal-soft); }
+.receipt-row:disabled { cursor: default; opacity: 1; }

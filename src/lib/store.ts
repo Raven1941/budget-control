@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, Household, Member, NewAccount, Invite, JoinRequest, NewReceipt, ScanResult, NewRecurring, Receipt, NewTransaction, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, NewCategory, Household, Member, NewAccount, Invite, JoinRequest, NewReceipt, ScanResult, NewRecurring, Receipt, NewTransaction, Recurring, Transaction } from './types'
 
 export interface Rule { pattern: string; category_id: string }
 
@@ -12,6 +12,11 @@ export interface DataStore {
   addAccount(a: NewAccount): Promise<void>
   updateAccount(id: string, patch: Partial<Account>): Promise<void>
   categories(): Promise<Category[]>
+  addCategory(c: NewCategory): Promise<string>
+  /** Throws Error('needs_migration_5') when icon/picture columns are missing. */
+  updateCategory(id: string, patch: Partial<NewCategory>): Promise<void>
+  /** Upload a small square picture; returns its storage path. */
+  uploadCategoryImage(file: Blob): Promise<string>
   budgets(): Promise<Budget[]>
   setBudget(b: Budget): Promise<void>
   transactions(): Promise<Transaction[]>

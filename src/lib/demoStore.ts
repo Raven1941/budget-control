@@ -106,7 +106,15 @@ export const demoStore: DataStore = {
   accounts: async () => load().accounts,
   addAccount: (a) => mut((db) => { db.accounts.push({ ...a, id: uid(), archived: false }) }),
   updateAccount: (id, p) => mut((db) => { db.accounts = db.accounts.map((a) => (a.id === id ? { ...a, ...p } : a)) }),
-  categories: async () => load().categories,
+  categories: async () => load().categories.map((c) => ({ ...c, image_url: c.image_path ? demoFiles.get(c.image_path) ?? localStorage.getItem('demo-file-' + c.image_path) : null })),
+  addCategory: async (c) => { const id = uid(); await mut((db) => { db.categories.push({ ...c, id }) }); return id },
+  updateCategory: async (id, p) => { await mut((db) => { db.categories = db.categories.map((c) => (c.id === id ? { ...c, ...p } : c)) }) },
+  uploadCategoryImage: async (file) => {
+    const url = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(file) })
+    const id = uid(); demoFiles.set(id, url)
+    try { localStorage.setItem('demo-file-' + id, url) } catch { /* keep in memory */ }
+    return id
+  },
   budgets: async () => load().budgets,
   setBudget: (b) => mut((db) => {
     const i = db.budgets.findIndex((x) => x.category_id === b.category_id && x.month === b.month)

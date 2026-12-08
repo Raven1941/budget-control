@@ -49,7 +49,16 @@ export interface Category {
   kind: 'expense' | 'income' | 'interest'
   sort: number
   archived: boolean
+  /** Colour like '#10B981'; null = automatic. */
+  color?: string | null
+  /** Emoji; null = automatic. Needs migration 0005. */
+  icon?: string | null
+  /** Picture in storage (bucket category-images). Needs migration 0005. */
+  image_path?: string | null
+  /** Filled by the store when loading: a URL to show image_path. */
+  image_url?: string | null
 }
+export type NewCategory = Omit<Category, 'id' | 'image_url'>
 
 export interface Budget {
   id?: string

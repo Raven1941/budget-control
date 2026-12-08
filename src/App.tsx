@@ -15,6 +15,7 @@ import Settings from './pages/Settings'
 import Bills from './pages/Bills'
 import Scan from './pages/Scan'
 import Receipts from './pages/Receipts'
+import Categories from './pages/Categories'
 import { Login, Onboarding } from './pages/Login'
 
 function Shell() {
@@ -45,6 +46,7 @@ function Shell() {
           <Route path="/bills" element={<Bills />} />
           <Route path="/scan" element={<Scan />} />
           <Route path="/receipts" element={<Receipts />} />
+          <Route path="/categories" element={<Categories />} />
         </Routes>
       </main>
       {!onAdd && <nav className="tabbar" aria-label="Menu">
