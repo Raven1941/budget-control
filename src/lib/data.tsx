@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { DataStore, Rule } from './store'
-import type { Account, Budget, Category, Household, Member, Transaction } from './types'
+import type { Account, Budget, Category, Household, Member, Recurring, Transaction } from './types'
 import { summarizeMonth, type MonthSummary } from './budget'
 import { monthStart } from './money'
 import { todayISO } from './demoStore'
@@ -15,6 +15,8 @@ interface State {
   budgets: Budget[]
   transactions: Transaction[]
   rules: Rule[]
+  recurring: Recurring[]
+  recurringReady: boolean
   month: string
   setMonth: (m: string) => void
   summary: MonthSummary | null
@@ -28,6 +30,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [s, setS] = useState({
     household: null as Household | null, me: null as Member | null, members: [] as Member[], accounts: [] as Account[],
     categories: [] as Category[], budgets: [] as Budget[], transactions: [] as Transaction[], rules: [] as Rule[],
+    recurring: [] as Recurring[], recurringReady: true,
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -35,10 +38,11 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
 
   const refresh = useCallback(async () => {
     try {
-      const [household, me, members, accounts, categories, budgets, transactions, rules] = await Promise.all([
+      const [household, me, members, accounts, categories, budgets, transactions, rules, rec] = await Promise.all([
         store.household(), store.me(), store.members(), store.accounts(), store.categories(), store.budgets(), store.transactions(), store.rules(),
+        store.recurring().catch(() => null),
       ])
-      setS({ household, me, members, accounts, categories, budgets, transactions, rules })
+      setS({ household, me, members, accounts, categories, budgets, transactions, rules, recurring: rec ?? [], recurringReady: rec !== null })
       setError(null)
     } catch (e) {
       setError((e as Error).message)

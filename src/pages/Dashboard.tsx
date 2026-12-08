@@ -4,14 +4,17 @@ import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney, daysInMonth } from '../lib/money'
 import { todayISO } from '../lib/demoStore'
 import { monthTrend } from '../lib/budget'
+import { upcoming, addDaysISO } from '../lib/recurring'
+import { useRelDate } from '../lib/useRelDate'
 import { catStyle } from '../lib/catStyle'
 import { Bar, Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { Donut, Trend } from '../components/charts'
 import { MonthPicker } from '../components/MonthPicker'
 
 export default function Dashboard() {
-  const { summary, transactions, categories, household, accounts, me, month } = useData()
+  const { summary, transactions, categories, household, accounts, me, month, recurring } = useData()
   const { t, lang } = useI18n()
+  const rel = useRelDate()
   if (!summary) return null
   const loc = lang === 'ru' ? 'ru-RU' : 'en-CA'
   const m = (n: number) => fmtMoney(n, lang)
@@ -34,6 +37,7 @@ export default function Dashboard() {
   const prevSpent = trend[trend.length - 2]?.spent ?? 0
   const delta = prevSpent > 0 ? Math.round(((summary.spent - prevSpent) / prevSpent) * 100) : null
   const shortMonth = (k: string) => new Date(k + 'T12:00').toLocaleDateString(loc, { month: 'short' }).replace('.', '')
+  const soon = upcoming(recurring, summary.credit, today, 14).filter((x) => x.direction !== 'income' && x.date <= addDaysISO(today, 14)).slice(0, 4)
   const firstName = me?.display_name?.split(' ')[0]
 
   return (
@@ -63,7 +67,7 @@ export default function Dashboard() {
       <nav className="quick" aria-label="Quick actions">
         <Link to="/add"><span className="q-ico"><Icon d={ICONS.plus} /></span>{t('expense')}</Link>
         <Link to="/add?type=income"><span className="q-ico"><Icon d={ICONS.wallet} /></span>{t('incomeF')}</Link>
-        <Link to="/add?type=transfer"><span className="q-ico"><Icon d={ICONS.card} /></span>{t('nav_credit')}</Link>
+        <Link to="/bills"><span className="q-ico"><Icon d={ICONS.calendar} /></span>{t('nav_bills')}</Link>
         <Link to="/budgets"><span className="q-ico"><Icon d={ICONS.pie} /></span>{t('nav_budgets')}</Link>
       </nav>
 
@@ -72,6 +76,19 @@ export default function Dashboard() {
           <span className="dot">{summary.reviewCount}</span>
           <span className="grow">{t('needsReview', { n: summary.reviewCount })}</span><span className="strong">{t('review')} →</span>
         </Link>
+      )}
+
+      {soon.length > 0 && (
+        <Card className="list-card">
+          <div className="row-between" style={{ paddingTop: 14 }}><h2>{t('upcomingBills')}</h2><Link to="/bills" className="small strong">{t('seeAll')}</Link></div>
+          {soon.map((x) => (
+            <Link key={x.key} to="/bills" className="tx-row" style={{ color: 'inherit' }}>
+              <CatIcon category={x.kind === 'credit' ? null : catById.get(x.categoryId ?? '')} size="sm" />
+              <div className="grow"><div className="strong ellipsis">{x.name}</div><div className={`small ${x.overdue ? 'text-over strong' : 'muted'}`}>{rel(x.date)}</div></div>
+              <div className="amt">{fmtMoney(x.amount, lang)}</div>
+            </Link>
+          ))}
+        </Card>
       )}
 
       <Card>

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { DataStore } from './store'
-import type { Account, Budget, Category, Household, Member, Transaction } from './types'
+import type { Account, Budget, Category, Household, Member, Recurring, Transaction } from './types'
 
 // The project URL and the publishable (anon) key are public by design: they ship to every browser,
 // and Row Level Security in the database protects the data. They are kept here as defaults so the
@@ -62,6 +62,18 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     deleteTransaction: async (id) => { ok(await sb.from('transactions').delete().eq('id', id)) },
     rules: async () => ok(await sb.from('category_rules').select('pattern,category_id').eq('household_id', await householdId())) as { pattern: string; category_id: string }[],
     addRule: async (r) => { ok(await sb.from('category_rules').upsert({ ...r, household_id: await householdId() }, { onConflict: 'household_id,pattern' })) },
+    recurring: async () => {
+      const r = await sb.from('recurring').select('*').eq('household_id', await householdId()).order('next_date')
+      if (r.error) {
+        // table missing until migration 0002 is run: keep the rest of the app working
+        if (/recurring|relation|schema cache|does not exist/i.test(r.error.message)) return null
+        throw new Error(r.error.message)
+      }
+      return (r.data as Record<string, unknown>[]).map((x) => ({ ...(x as unknown as Recurring), amount: Number(x.amount) }))
+    },
+    addRecurring: async (x) => { ok(await sb.from('recurring').insert({ ...x, household_id: await householdId() })) },
+    updateRecurring: async (id, p) => { ok(await sb.from('recurring').update(p).eq('id', id)) },
+    deleteRecurring: async (id) => { ok(await sb.from('recurring').delete().eq('id', id)) },
     setLanguage: async (lang) => {
       const { data: u } = await sb.auth.getUser()
       ok(await sb.from('household_members').update({ language: lang }).eq('household_id', await householdId()).eq('user_id', u.user?.id ?? ''))

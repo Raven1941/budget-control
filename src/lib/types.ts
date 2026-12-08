@@ -80,3 +80,21 @@ export interface Transaction {
 
 export type NewTransaction = Omit<Transaction, 'id'>
 export type NewAccount = Omit<Account, 'id' | 'archived'>
+
+export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'
+
+export interface Recurring {
+  id: string
+  name: string
+  direction: Direction
+  account_id: string
+  to_account_id: string | null
+  category_id: string | null
+  amount: number
+  currency: Currency
+  frequency: Frequency
+  start_date: string // YYYY-MM-DD
+  next_date: string  // YYYY-MM-DD
+  active: boolean
+}
+export type NewRecurring = Omit<Recurring, 'id'>
