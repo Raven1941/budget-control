@@ -96,6 +96,7 @@ export default function AddTransaction() {
                 <CatIcon category={c} size="sm" /><span>{catName(c, lang)}</span>
               </button>
             ))}
+            <Link to="/categories" className="cat-tile add"><span className="cat-ico sm"><Icon d={ICONS.plus} size={18} /></span><span>{t('newCategory')}</span></Link>
           </div>
         </div>
       )}

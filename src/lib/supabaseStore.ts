@@ -57,7 +57,25 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     accounts: async () => (ok(await sb.from('accounts').select('*').eq('household_id', await householdId()).order('created_at')) as Record<string, unknown>[]).map(normAccount),
     addAccount: async (a) => { ok(await sb.from('accounts').insert({ ...a, household_id: await householdId() })) },
     updateAccount: async (id, p) => { ok(await sb.from('accounts').update(p).eq('id', id)) },
-    categories: async () => ok(await sb.from('categories').select('*').eq('household_id', await householdId()).order('sort')) as Category[],
+    categories: async () => (ok(await sb.from('categories').select('*').eq('household_id', await householdId()).order('sort')) as Category[])
+      .map((c) => ({ ...c, image_url: c.image_path ? sb.storage.from('category-images').getPublicUrl(c.image_path).data.publicUrl : null })),
+    addCategory: async (c) => {
+      const r = await sb.from('categories').insert({ ...c, household_id: await householdId() }).select('id').single()
+      if (r.error && MISSING.test(r.error.message)) throw new Error('needs_migration_5')
+      return (ok(r) as { id: string }).id
+    },
+    updateCategory: async (id, p) => {
+      const r = await sb.from('categories').update(p).eq('id', id)
+      if (r.error && MISSING.test(r.error.message)) throw new Error('needs_migration_5')
+      ok(r)
+    },
+    uploadCategoryImage: async (file) => {
+      const path = `${await householdId()}/${crypto.randomUUID()}.jpg`
+      const r = await sb.storage.from('category-images').upload(path, file, { contentType: 'image/jpeg', upsert: false })
+      if (r.error && /bucket not found/i.test(r.error.message)) throw new Error('needs_migration_5')
+      ok(r)
+      return path
+    },
     budgets: async () => (ok(await sb.from('budgets').select('*').eq('household_id', await householdId())) as Budget[]).map((b) => ({ ...b, amount: Number(b.amount) })),
     setBudget: async (b) => { ok(await sb.from('budgets').upsert({ household_id: await householdId(), category_id: b.category_id, month: b.month, amount: b.amount }, { onConflict: 'category_id,month' })) },
     transactions: async () => (ok(await sb.from('transactions').select('*').eq('household_id', await householdId()).order('txn_date', { ascending: false }).limit(5000)) as Record<string, unknown>[]).map(normTx),
