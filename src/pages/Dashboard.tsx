@@ -12,7 +12,7 @@ import { Donut, Trend } from '../components/charts'
 import { MonthPicker } from '../components/MonthPicker'
 
 export default function Dashboard() {
-  const { summary, transactions, categories, household, accounts, me, month, recurring } = useData()
+  const { summary, transactions, categories, household, accounts, me, month, recurring, joinRequests } = useData()
   const { t, lang } = useI18n()
   const rel = useRelDate()
   if (!summary) return null
@@ -70,6 +70,13 @@ export default function Dashboard() {
         <Link to="/bills"><span className="q-ico"><Icon d={ICONS.calendar} /></span>{t('nav_bills')}</Link>
         <Link to="/budgets"><span className="q-ico"><Icon d={ICONS.pie} /></span>{t('nav_budgets')}</Link>
       </nav>
+
+      {joinRequests.length > 0 && (
+        <Link to="/settings" className="review-banner" style={{ background: 'var(--teal-soft)', borderColor: 'var(--teal-light)' }}>
+          <span className="dot" style={{ background: 'var(--teal)' }}><Icon d={ICONS.users} size={18} /></span>
+          <span className="grow">{t('wantsToJoin', { n: joinRequests[0].display_name })}</span><span className="strong" style={{ color: 'var(--teal-ink)' }}>{t('review')} →</span>
+        </Link>
+      )}
 
       {summary.reviewCount > 0 && (
         <Link to="/activity?filter=review" className="review-banner">

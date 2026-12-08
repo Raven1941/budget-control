@@ -98,3 +98,22 @@ export interface Recurring {
   active: boolean
 }
 export type NewRecurring = Omit<Recurring, 'id'>
+
+export interface Invite {
+  id: string
+  code: string
+  email: string | null
+  role: 'member' | 'viewer'
+  expires_at: string
+  created_at: string
+}
+
+export interface JoinRequest {
+  id: string
+  user_id: string
+  email: string | null
+  display_name: string
+  role: 'member' | 'viewer'
+  status: 'pending' | 'approved' | 'declined'
+  created_at: string
+}

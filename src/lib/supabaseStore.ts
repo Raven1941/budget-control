@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { DataStore } from './store'
-import type { Account, Budget, Category, Household, Member, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Recurring, Transaction } from './types'
 
 // The project URL and the publishable (anon) key are public by design: they ship to every browser,
 // and Row Level Security in the database protects the data. They are kept here as defaults so the
@@ -15,6 +15,9 @@ const anon = demo ? undefined : env(import.meta.env.VITE_SUPABASE_ANON_KEY) ?? D
 export const supabaseHost = url ? new URL(url).host : null
 
 export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon) : null
+
+// Errors that mean a migration has not been run yet
+const MISSING = /does not exist|schema cache|relation|column/i
 
 const num = (v: unknown) => (v == null ? null : Number(v))
 
@@ -66,7 +69,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
       const r = await sb.from('recurring').select('*').eq('household_id', await householdId()).order('next_date')
       if (r.error) {
         // table missing until migration 0002 is run: keep the rest of the app working
-        if (/recurring|relation|schema cache|does not exist/i.test(r.error.message)) return null
+        if (MISSING.test(r.error.message)) return null
         throw new Error(r.error.message)
       }
       return (r.data as Record<string, unknown>[]).map((x) => ({ ...(x as unknown as Recurring), amount: Number(x.amount) }))
@@ -74,6 +77,28 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     addRecurring: async (x) => { ok(await sb.from('recurring').insert({ ...x, household_id: await householdId() })) },
     updateRecurring: async (id, p) => { ok(await sb.from('recurring').update(p).eq('id', id)) },
     deleteRecurring: async (id) => { ok(await sb.from('recurring').delete().eq('id', id)) },
+    invites: async () => {
+      const r = await sb.from('invites').select('id,code,email,role,expires_at,created_at').eq('household_id', await householdId())
+        .is('accepted_at', null).is('revoked_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })
+      if (r.error) { if (MISSING.test(r.error.message)) return null; throw new Error(r.error.message) }
+      return r.data as Invite[]
+    },
+    createInvite: async (i) => ok(await sb.from('invites').insert({ household_id: await householdId(), role: i.role, email: i.email }).select('id,code,email,role,expires_at,created_at').single()) as Invite,
+    revokeInvite: async (id) => { ok(await sb.from('invites').update({ revoked_at: new Date().toISOString() }).eq('id', id)) },
+    joinRequests: async () => {
+      const r = await sb.from('join_requests').select('id,user_id,email,display_name,role,status,created_at').eq('household_id', await householdId()).eq('status', 'pending').order('created_at')
+      if (r.error) { if (MISSING.test(r.error.message)) return null; throw new Error(r.error.message) }
+      return r.data as JoinRequest[]
+    },
+    decideJoin: async (id, approve) => { ok(await sb.rpc('decide_join', { p_request: id, p_approve: approve })) },
+    removeMember: async (userId) => { ok(await sb.rpc('remove_member', { p_household: await householdId(), p_user: userId })) },
+    requestJoin: async (code, name, lang) => ok(await sb.rpc('request_join', { p_code: code, p_display_name: name, p_language: lang })) as 'pending' | 'member',
+    myJoinRequest: async () => {
+      const { data: u } = await sb.auth.getUser()
+      const r = await sb.from('join_requests').select('id,user_id,email,display_name,role,status,created_at').eq('user_id', u.user?.id ?? '').order('created_at', { ascending: false }).limit(1)
+      if (r.error) return null
+      return (r.data as JoinRequest[])[0] ?? null
+    },
     setLanguage: async (lang) => {
       const { data: u } = await sb.auth.getUser()
       ok(await sb.from('household_members').update({ language: lang }).eq('household_id', await householdId()).eq('user_id', u.user?.id ?? ''))

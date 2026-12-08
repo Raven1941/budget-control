@@ -261,3 +261,6 @@ button, input, select { font: inherit; color: inherit; }
 @media (min-width: 560px) { .cat-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--soft); border-top-color: var(--teal-bright); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.invite-card { text-align: center; }
+.invite-code { font-size: 34px; font-weight: 800; letter-spacing: .2em; margin: 6px 0 8px; color: var(--teal-ink); font-variant-numeric: tabular-nums; }
+.invite-chip { font-weight: 800; letter-spacing: .1em; font-size: 13px; background: var(--teal-soft); color: var(--teal-ink); padding: 6px 10px; border-radius: 10px; }

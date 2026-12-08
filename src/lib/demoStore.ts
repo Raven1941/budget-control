@@ -1,12 +1,12 @@
 import type { DataStore, Rule } from './store'
-import type { Account, Budget, Category, Household, Member, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Recurring, Transaction } from './types'
 import { firstOnOrAfter } from './recurring'
 import { monthStart, toISODate, addMonths } from './money'
 
 /* Demo data kept in the browser (localStorage) so the app can be tried before Supabase is connected. */
 
 const KEY = 'family-budget-demo-v1'
-interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[] }
+interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[]; invites?: Invite[]; requests?: JoinRequest[] }
 
 const uid = () => crypto.randomUUID()
 
@@ -64,6 +64,8 @@ function seed(): DB {
       { user_id: 'partner', display_name: 'Partner', role: 'member', language: 'en' },
     ],
     accounts, categories, budgets, transactions, recurring: demoRecurring(m),
+    invites: [],
+    requests: [{ id: 'req1', user_id: 'grandma', email: 'grandma@example.com', display_name: 'Grandma', role: 'viewer', status: 'pending', created_at: new Date().toISOString() }],
     rules: [{ pattern: 'costco', category_id: 'groceries' }, { pattern: 'sobeys', category_id: 'groceries' }, { pattern: 'irving', category_id: 'transport' }],
   }
 }
@@ -118,6 +120,23 @@ export const demoStore: DataStore = {
   recurring: async () => load().recurring ?? [],
   addRecurring: (x) => mut((db) => { db.recurring = [...(db.recurring ?? []), { ...x, id: uid() }] }),
   updateRecurring: (id, p) => mut((db) => { db.recurring = (db.recurring ?? []).map((x) => (x.id === id ? { ...x, ...p } : x)) }),
+  invites: async () => load().invites ?? [],
+  createInvite: async (i) => {
+    const inv: Invite = { id: uid(), code: Math.random().toString(16).slice(2, 10).toUpperCase(), email: i.email, role: i.role, expires_at: new Date(Date.now() + 14 * 864e5).toISOString(), created_at: new Date().toISOString() }
+    await mut((db) => { db.invites = [inv, ...(db.invites ?? [])] })
+    return inv
+  },
+  revokeInvite: (id) => mut((db) => { db.invites = (db.invites ?? []).filter((x) => x.id !== id) }),
+  joinRequests: async () => (load().requests ?? []).filter((r) => r.status === 'pending'),
+  decideJoin: (id, approve) => mut((db) => {
+    const r = (db.requests ?? []).find((x) => x.id === id)
+    if (!r) return
+    r.status = approve ? 'approved' : 'declined'
+    if (approve) db.members.push({ user_id: r.user_id, display_name: r.display_name, role: r.role, language: 'en' })
+  }),
+  removeMember: (userId) => mut((db) => { db.members = db.members.filter((m) => m.user_id !== userId || m.role === 'owner') }),
+  requestJoin: async () => 'member',
+  myJoinRequest: async () => null,
   deleteRecurring: (id) => mut((db) => { db.recurring = (db.recurring ?? []).filter((x) => x.id !== id) }),
 }
 
