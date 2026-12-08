@@ -2,8 +2,17 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { DataStore } from './store'
 import type { Account, Budget, Category, Household, Member, Transaction } from './types'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// The project URL and the publishable (anon) key are public by design: they ship to every browser,
+// and Row Level Security in the database protects the data. They are kept here as defaults so the
+// app works even if hosting environment variables are missing. Never put a secret / service_role key here.
+const DEFAULT_URL = 'https://kyhgoiitmeslslqoiqnv.supabase.co'
+const DEFAULT_ANON = 'sb_publishable_Wqo6BpaH0q8ZZiwjjv7cLA_j1l55dyn'
+const env = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+// Set VITE_DEMO=1 to force demo mode (sample data in this browser only).
+const demo = env(import.meta.env.VITE_DEMO) === '1'
+const url = demo ? undefined : env(import.meta.env.VITE_SUPABASE_URL) ?? DEFAULT_URL
+const anon = demo ? undefined : env(import.meta.env.VITE_SUPABASE_ANON_KEY) ?? DEFAULT_ANON
+export const supabaseHost = url ? new URL(url).host : null
 
 export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon) : null
 

@@ -1,7 +1,7 @@
 import { useData } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import { resetDemo } from '../lib/demoStore'
-import { supabase } from '../lib/supabaseStore'
+import { supabase, supabaseHost } from '../lib/supabaseStore'
 import { Link } from 'react-router-dom'
 import { Card } from '../components/ui'
 
@@ -26,6 +26,7 @@ export default function Settings() {
         <div className="muted small">{household?.name}</div>
         {members.map((m) => <div key={m.user_id} className="tx-row"><span className="grow strong">{m.display_name}</span><span className="muted small">{m.role}</span></div>)}
       </Card>
+      <p className="muted small">{store.mode === 'demo' ? 'Data: demo (this browser only)' : `Data: Supabase · ${supabaseHost}`}</p>
       {store.mode === 'demo'
         ? <button type="button" className="btn" onClick={() => { resetDemo(); location.reload() }}>{t('resetDemo')}</button>
         : <button type="button" className="btn" onClick={() => supabase?.auth.signOut().then(() => location.reload())}>{t('signOut')}</button>}
