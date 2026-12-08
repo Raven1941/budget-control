@@ -3,6 +3,7 @@ import { useData } from '../lib/data'
 import { useI18n, type TKey } from '../lib/i18n'
 import type { Invite } from '../lib/types'
 import { Card, Field, Icon, ICONS } from './ui'
+import { joinErrorKey } from '../lib/joinErrors'
 
 const linkFor = (code: string) => `${location.origin}${location.pathname}#/join?code=${code}`
 
@@ -117,6 +118,63 @@ export function FamilySection() {
         </Card>
       )}
       {err && <p className="error" role="alert">{err}</p>}
+      {members.length === 1 && <JoinOther />}
     </>
+  )
+}
+
+/** For someone who made their own family by mistake: ask to join another one. */
+function JoinOther() {
+  const { me, store } = useData()
+  const { t, lang } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState('')
+  const [name, setName] = useState(me?.display_name ?? '')
+  const [status, setStatus] = useState<'pending' | 'approved' | 'declined' | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    store.myJoinRequest().then((r) => { if (r && r.status === 'pending') { setStatus('pending'); setOpen(true) } }).catch(() => {})
+  }, [store])
+  useEffect(() => {
+    if (status !== 'pending') return
+    const id = setInterval(() => {
+      store.myJoinRequest().then((r) => {
+        if (r?.status === 'approved') { setStatus('approved'); setTimeout(() => location.reload(), 1200) }
+        else if (r?.status === 'declined') setStatus('declined')
+      }).catch(() => {})
+    }, 8000)
+    return () => clearInterval(id)
+  }, [status, store])
+
+  async function send() {
+    setErr(null); setBusy(true)
+    try {
+      const r = await store.requestJoin(code, name, lang)
+      if (r === 'member') location.reload(); else setStatus('pending')
+    } catch (e) { const m = (e as Error).message; const k = joinErrorKey(m); setErr(k ? t(k) : t('error', { e: m })) } finally { setBusy(false) }
+  }
+
+  if (!open) return <button type="button" className="btn ghost" onClick={() => setOpen(true)}>{t('joinOther')}</button>
+  return (
+    <Card className="form">
+      <h2 className="h-sm" style={{ margin: 0 }}>{t('joinOther')}</h2>
+      {status === 'pending' && <><p className="note" style={{ margin: 0 }}>{t('waitingApproval')}</p><p className="muted small" style={{ margin: 0 }}>{t('waitingAuto')}</p></>}
+      {status === 'approved' && <p className="note" style={{ margin: 0 }}>{t('approvedReload')}</p>}
+      {status === 'declined' && <p className="error" style={{ margin: 0 }}>{t('declined')}</p>}
+      {(status === null || status === 'declined') && (
+        <>
+          <p className="muted small" style={{ margin: 0 }}>{t('joinOtherHint')}</p>
+          <Field label={t('yourName')}><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label={t('inviteCode')}><input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="A1B2C3D4" autoCapitalize="characters" style={{ letterSpacing: '.15em', fontWeight: 700 }} /></Field>
+          {err && <p className="error" role="alert">{err}</p>}
+          <div className="row-actions">
+            <button type="button" className="btn primary" disabled={busy || !code.trim() || !name.trim()} onClick={send}>{t('join')}</button>
+            <button type="button" className="btn" onClick={() => setOpen(false)}>{t('cancel')}</button>
+          </div>
+        </>
+      )}
+    </Card>
   )
 }

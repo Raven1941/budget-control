@@ -3,11 +3,14 @@ import { supabase } from '../lib/supabaseStore'
 import { useI18n } from '../lib/i18n'
 import { Field } from '../components/ui'
 import { useData } from '../lib/data'
+import { joinErrorKey } from '../lib/joinErrors'
 
 export function Login() {
   const { t, lang, setLang } = useI18n()
   const [method, setMethod] = useState<'password' | 'code'>('password')
-  const [signUp, setSignUp] = useState(false)
+  // Opened from an invite link: most likely a new person, so start on "Create account".
+  const invited = !!localStorage.getItem('joinCode')
+  const [signUp, setSignUp] = useState(invited)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -61,6 +64,7 @@ export function Login() {
         <img src="/favicon.svg" alt="" width={72} height={72} style={{ borderRadius: 22, boxShadow: 'var(--shadow-lg)' }} />
         <h1>{t('appName')}</h1>
         <div className="muted">{signUp ? t('createAccount') : t('signIn')}</div>
+        {invited && <p className="note" style={{ margin: '8px 0 0' }}>{t('invitedHint')}</p>}
       </div>
       <div className="segmented" role="tablist">
         <button type="button" role="tab" aria-selected={method === 'password'} className={method === 'password' ? 'on' : ''} onClick={() => setMethod('password')}>{t('byPassword')}</button>
@@ -127,13 +131,26 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         localStorage.removeItem('joinCode')
         if (r === 'member') onDone(); else setStatus('pending')
       }
-    } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
+    } catch (e2) { const m = (e2 as Error).message; const k = joinErrorKey(m); setErr(k ? t(k) : m) } finally { setBusy(false) }
   }
+
+  // While waiting, check every 8 s whether the owner has decided.
+  useEffect(() => {
+    if (status !== 'pending') return
+    const id = setInterval(() => {
+      store.myJoinRequest().then((r) => {
+        if (r?.status === 'approved') onDone()
+        else if (r?.status === 'declined') setStatus('declined')
+      }).catch(() => {})
+    }, 8000)
+    return () => clearInterval(id)
+  }, [status, store, onDone])
 
   if (status) return (
     <div className="page narrow">
       <div className="auth-hero"><img src="/favicon.svg" alt="" width={64} height={64} style={{ borderRadius: 20 }} /><h1>{t('joinFamily')}</h1></div>
       <p className={status === 'declined' ? 'error' : 'note'}>{status === 'declined' ? t('declined') : t('waitingApproval')}</p>
+      {status === 'pending' && <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>{t('waitingAuto')}</p>}
       {status === 'pending' && <button type="button" className="btn primary lg" onClick={() => onDone()}>{t('checkAgain')}</button>}
       {status === 'declined' && <button type="button" className="btn lg" onClick={() => { setStatus(null); setMode('join') }}>{t('joinFamily')}</button>}
       <button type="button" className="btn ghost" onClick={() => supabase?.auth.signOut().then(() => location.reload())}>{t('signOut')}</button>

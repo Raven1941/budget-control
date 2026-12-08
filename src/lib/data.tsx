@@ -55,6 +55,16 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
 
   useEffect(() => { void refresh() }, [refresh])
 
+  // Owner: look for new join requests every 20 s and when the app comes back to the screen.
+  const isOwner = s.me?.role === 'owner'
+  useEffect(() => {
+    if (!isOwner) return
+    const check = () => { if (document.visibilityState === 'visible') store.joinRequests().then((r) => { if (r) setS((x) => ({ ...x, joinRequests: r })) }).catch(() => {}) }
+    const id = setInterval(check, 20000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
+  }, [isOwner, store])
+
   const summary = useMemo(() => (loading ? null : summarizeMonth({ month, today: todayISO(), ...s })), [loading, month, s])
 
   return <Ctx.Provider value={{ store, ...s, month, setMonth, summary, loading, error, refresh }}>{children}</Ctx.Provider>

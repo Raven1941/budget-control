@@ -34,7 +34,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
   const householdId = async () => {
     if (hid) return hid
     const { data: u } = await sb.auth.getUser()
-    const rows = ok(await sb.from('household_members').select('household_id').eq('user_id', u.user?.id ?? '').limit(1))
+    const rows = ok(await sb.from('household_members').select('household_id').eq('user_id', u.user?.id ?? '').order('created_at', { ascending: false }).limit(1))
     hid = (rows as { household_id: string }[])[0]?.household_id ?? null
     if (!hid) throw new Error('NO_HOUSEHOLD')
     return hid
