@@ -18,6 +18,7 @@ export const supabaseHost = url ? new URL(url).host : null
 export const supabase: SupabaseClient | null = url && anon ? createClient(url, anon) : null
 
 // Errors that mean a migration has not been run yet
+const SCAN_FUNCTIONS = [import.meta.env.VITE_SCAN_FUNCTION || 'scan-receipt', 'hyper-function']
 const MISSING = /does not exist|schema cache|relation|column/i
 
 const num = (v: unknown) => (v == null ? null : Number(v))
@@ -139,15 +140,18 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     },
     addTransactionReturningId: async (t) => (ok(await sb.from('transactions').insert({ ...t, household_id: await householdId() }).select('id').single()) as { id: string }).id,
     scanReceipt: async (path, categories) => {
-      const { data, error } = await sb.functions.invoke('scan-receipt', { body: { path, categories } })
-      if (error) {
-        // FunctionsHttpError carries the JSON body; FunctionsFetchError means the function isn't deployed / reachable
-        let code = 'not_deployed'
+      // 'scan-receipt' is the documented name; 'hyper-function' is the name the dashboard gave it on first deploy.
+      let code = 'not_deployed'
+      for (const name of SCAN_FUNCTIONS) {
+        const { data, error } = await sb.functions.invoke(name, { body: { path, categories } })
+        if (!error) return normalizeScan((data as { result: unknown }).result)
+        // FunctionsHttpError carries our JSON body; a fetch error means this name isn't deployed: try the next one
+        code = 'not_deployed'
         const ctx = (error as { context?: Response }).context
-        if (ctx && typeof ctx.json === 'function') { try { code = (await ctx.json()).error ?? code } catch { /* keep */ } }
-        throw new Error(code)
+        if (ctx && typeof ctx.json === 'function') { try { code = (await ctx.json()).error ?? 'not_deployed' } catch { /* keep */ } }
+        if (code !== 'not_deployed') break
       }
-      return normalizeScan((data as { result: unknown }).result)
+      throw new Error(code)
     },
     setLanguage: async (lang) => {
       const { data: u } = await sb.auth.getUser()
