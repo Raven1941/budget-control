@@ -1,0 +1,82 @@
+export type Currency = 'CAD' | 'USD' | 'UAH'
+export type Lang = 'en' | 'ru'
+
+export type AccountKind =
+  | 'chequing' | 'savings' | 'cash'
+  | 'credit_card' | 'line_of_credit' | 'loan' | 'financing'
+
+export const CREDIT_KINDS: AccountKind[] = ['credit_card', 'line_of_credit', 'loan', 'financing']
+export const isCredit = (k: AccountKind) => CREDIT_KINDS.includes(k)
+
+export interface Member {
+  user_id: string
+  display_name: string
+  role: 'owner' | 'member' | 'viewer'
+  language: Lang
+}
+
+export interface Household {
+  id: string
+  name: string
+  base_currency: Currency
+  inbound_email_token: string
+}
+
+export interface Account {
+  id: string
+  name: string
+  kind: AccountKind
+  institution: string | null
+  last4: string | null
+  currency: Currency
+  owner_user_id: string | null
+  opening_balance: number
+  opening_date: string
+  credit_limit: number | null
+  interest_rate: number | null
+  payment_day: number | null
+  min_payment: number | null
+  installment_amount: number | null
+  installments_total: number | null
+  promo_end_date: string | null
+  archived: boolean
+}
+
+export interface Category {
+  id: string
+  name_en: string
+  name_ru: string
+  kind: 'expense' | 'income' | 'interest'
+  sort: number
+  archived: boolean
+}
+
+export interface Budget {
+  id?: string
+  category_id: string
+  month: string // YYYY-MM-01
+  amount: number
+}
+
+export type Direction = 'expense' | 'income' | 'transfer'
+export type Source = 'manual' | 'cibc_email' | 'receipt' | 'pdf' | 'csv'
+
+export interface Transaction {
+  id: string
+  account_id: string
+  direction: Direction
+  to_account_id: string | null
+  category_id: string | null
+  member_user_id: string | null
+  txn_date: string // YYYY-MM-DD
+  amount: number
+  currency: Currency
+  fx_rate: number
+  merchant: string | null
+  note: string | null
+  source: Source
+  status: 'confirmed' | 'review'
+}
+
+export type NewTransaction = Omit<Transaction, 'id'>
+export type NewAccount = Omit<Account, 'id' | 'archived'>

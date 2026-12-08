@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from 'react'
+import { HashRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
+import type { Session } from '@supabase/supabase-js'
+import { I18nProvider, useI18n } from './lib/i18n'
+import { DataProvider, useData } from './lib/data'
+import { demoStore } from './lib/demoStore'
+import { makeSupabaseStore, supabase } from './lib/supabaseStore'
+import { Icon, ICONS } from './components/ui'
+import Dashboard from './pages/Dashboard'
+import Activity from './pages/Activity'
+import AddTransaction from './pages/AddTransaction'
+import Budgets from './pages/Budgets'
+import Credit from './pages/Credit'
+import Settings from './pages/Settings'
+import { Login, Onboarding } from './pages/Login'
+
+function Shell() {
+  const { t } = useI18n()
+  const { loading, error, refresh } = useData()
+  if (loading) return <div className="page center muted">…</div>
+  if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
+  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more]]
+  return (
+    <div className="shell">
+      <nav className="sidenav" aria-label="Main">
+        <div className="brand"><span className="logo"><Icon d={ICONS.home} size={18} /></span>{t('appName')}</div>
+        {items.map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
+        <Link to="/add" className="btn primary">+ {t('newTransaction')}</Link>
+      </nav>
+      <main className="content">
+        {error && <p className="error" role="alert">{t('error', { e: error })}</p>}
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/activity" element={<Activity />} />
+          <Route path="/add" element={<AddTransaction />} />
+          <Route path="/budgets" element={<Budgets />} />
+          <Route path="/credit" element={<Credit />} />
+          <Route path="/settings" element={<Settings />} />
+        </Routes>
+      </main>
+      <nav className="tabbar" aria-label="Menu">
+        {items.slice(0, 2).map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
+        <Link to="/add" className="fab" aria-label={t('newTransaction')}><Icon d={ICONS.plus} size={26} /></Link>
+        {items.slice(3, 5).map(([to, label, d]) => <NavLink key={to} to={to}><Icon d={d} />{label}</NavLink>)}
+      </nav>
+    </div>
+  )
+}
+
+function Root() {
+  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
+  const sbStore = useMemo(() => (supabase ? makeSupabaseStore(supabase) : null), [session?.user.id])
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+  if (!supabase) return <DataProvider store={demoStore}><Shell /></DataProvider>
+  if (session === undefined) return <div className="page center muted">…</div>
+  if (!session) return <Login />
+  return <DataProvider store={sbStore!}><Shell /></DataProvider>
+}
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <HashRouter><Root /></HashRouter>
+    </I18nProvider>
+  )
+}

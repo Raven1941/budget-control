@@ -1,0 +1,78 @@
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import type { Lang } from './types'
+
+const en = {
+  appName: 'Family Budget',
+  nav_home: 'Home', nav_activity: 'Activity', nav_budgets: 'Budgets', nav_credit: 'Credit', nav_more: 'More', nav_add: 'Add',
+  leftInBudget: 'Left in budget', spent: 'Spent', income: 'Income', perDay: 'about {x} per day', daysLeft: '{n} days left',
+  overBy: 'Over by {x}', needsReview: '{n} to review', review: 'Review', budgetByCategory: 'Budget by category',
+  recent: 'Recent transactions', seeAll: 'See all', of: 'of', noBudget: 'No budget set',
+  creditAndDebts: 'Credit and debts', totalOwed: 'Total owed', dueThisMonth: 'Due this month', interestThisMonth: 'Interest this month',
+  availableCredit: 'Available credit', cashAfterPayments: 'Cash after payments due', cash: 'Cash in bank',
+  usedOfLimit: '{p}% of {x} used', paymentsMade: '{a} of {b} payments made', due: 'Due {d}', paid: 'Paid', nextPayment: 'Next payment',
+  rate: 'Rate', balance: 'Balance', addAccount: 'Add account or credit', creditRule: 'Purchases on credit count in the budget on the day you buy. Payments reduce the debt and are not counted again.',
+  transactions: 'Transactions', search: 'Search', searchPh: 'Merchant or amount', all: 'All', toReview: 'To review', credit: 'Credit', incomeF: 'Income',
+  confirm: 'Confirm', edit: 'Edit', delete: 'Delete', save: 'Save', cancel: 'Cancel', change: 'Change',
+  newTransaction: 'New transaction', expense: 'Expense', debtPayment: 'Debt payment', amount: 'Amount', merchant: 'Merchant or note',
+  category: 'Category', date: 'Date', paidWith: 'Paid with', payFrom: 'Pay from', payTo: 'Pay to (credit account)', depositTo: 'Deposit to', fxRate: 'Rate to CAD', member: 'Who',
+  alwaysCategory: 'Always put "{m}" in this category', budgets: 'Budgets', monthlyLimit: 'Monthly limit', copyLastMonth: 'Copy last month',
+  settings: 'Settings', language: 'Language', signOut: 'Sign out', demoMode: 'Demo mode: sample data saved only in this browser.', resetDemo: 'Reset demo data',
+  signIn: 'Sign in', email: 'Email', sendLink: 'Send sign-in link', linkSent: 'Check your email for the sign-in link.', password: 'Password',
+  createHousehold: 'Create your family budget', householdName: 'Family name', yourName: 'Your name', create: 'Create',
+  accountName: 'Account name', accountType: 'Type', last4: 'Last 4 digits', currency: 'Currency', creditLimit: 'Credit limit', interestRate: 'Interest rate %',
+  paymentDay: 'Payment day of month', minPayment: 'Monthly payment', installments: 'Number of payments', owedNow: 'Amount owed now', openingBalance: 'Balance now',
+  k_chequing: 'Chequing', k_savings: 'Savings', k_cash: 'Cash', k_credit_card: 'Credit card', k_line_of_credit: 'Line of credit', k_loan: 'Loan', k_financing: 'Store financing',
+  s_manual: 'Manual', s_cibc_email: 'CIBC alert', s_receipt: 'Receipt scan', s_pdf: 'PDF invoice', s_csv: 'CSV import',
+  required: 'Please fill in this field', saved: 'Saved', error: 'Something went wrong: {e}', month: 'Month', members: 'Family members', accounts: 'Accounts',
+  overLimitWarn: 'Over 75% of limit used', promoEnds: '0% promo ends {d}',
+}
+type Dict = typeof en
+const ru: Dict = {
+  appName: 'Семейный бюджет',
+  nav_home: 'Главная', nav_activity: 'Операции', nav_budgets: 'Бюджеты', nav_credit: 'Кредиты', nav_more: 'Ещё', nav_add: 'Добавить',
+  leftInBudget: 'Осталось в бюджете', spent: 'Потрачено', income: 'Доход', perDay: 'около {x} в день', daysLeft: 'осталось дней: {n}',
+  overBy: 'Перерасход {x}', needsReview: 'На проверку: {n}', review: 'Проверить', budgetByCategory: 'Бюджет по категориям',
+  recent: 'Последние операции', seeAll: 'Все', of: 'из', noBudget: 'Бюджет не задан',
+  creditAndDebts: 'Кредиты и долги', totalOwed: 'Всего долг', dueThisMonth: 'К оплате в этом месяце', interestThisMonth: 'Проценты за месяц',
+  availableCredit: 'Доступный кредит', cashAfterPayments: 'Деньги после платежей', cash: 'Деньги на счетах',
+  usedOfLimit: 'Использовано {p}% из {x}', paymentsMade: 'Оплачено {a} из {b} платежей', due: 'Срок {d}', paid: 'Оплачено', nextPayment: 'Следующий платёж',
+  rate: 'Ставка', balance: 'Баланс', addAccount: 'Добавить счёт или кредит', creditRule: 'Покупки в кредит учитываются в бюджете в день покупки. Платежи уменьшают долг и повторно не учитываются.',
+  transactions: 'Операции', search: 'Поиск', searchPh: 'Магазин или сумма', all: 'Все', toReview: 'Проверить', credit: 'Кредит', incomeF: 'Доход',
+  confirm: 'Подтвердить', edit: 'Изменить', delete: 'Удалить', save: 'Сохранить', cancel: 'Отмена', change: 'Изменить',
+  newTransaction: 'Новая операция', expense: 'Расход', debtPayment: 'Платёж по долгу', amount: 'Сумма', merchant: 'Магазин или заметка',
+  category: 'Категория', date: 'Дата', paidWith: 'Чем оплачено', payFrom: 'Списать с', payTo: 'Погасить (кредитный счёт)', depositTo: 'Зачислить на', fxRate: 'Курс к CAD', member: 'Кто',
+  alwaysCategory: 'Всегда относить «{m}» к этой категории', budgets: 'Бюджеты', monthlyLimit: 'Лимит на месяц', copyLastMonth: 'Скопировать прошлый месяц',
+  settings: 'Настройки', language: 'Язык', signOut: 'Выйти', demoMode: 'Демо-режим: пример данных хранится только в этом браузере.', resetDemo: 'Сбросить демо-данные',
+  signIn: 'Вход', email: 'Эл. почта', sendLink: 'Отправить ссылку для входа', linkSent: 'Проверьте почту: мы отправили ссылку для входа.', password: 'Пароль',
+  createHousehold: 'Создайте семейный бюджет', householdName: 'Название семьи', yourName: 'Ваше имя', create: 'Создать',
+  accountName: 'Название счёта', accountType: 'Тип', last4: 'Последние 4 цифры', currency: 'Валюта', creditLimit: 'Кредитный лимит', interestRate: 'Процентная ставка %',
+  paymentDay: 'День платежа', minPayment: 'Ежемесячный платёж', installments: 'Количество платежей', owedNow: 'Текущий долг', openingBalance: 'Текущий баланс',
+  k_chequing: 'Текущий счёт', k_savings: 'Сберегательный', k_cash: 'Наличные', k_credit_card: 'Кредитная карта', k_line_of_credit: 'Кредитная линия', k_loan: 'Кредит', k_financing: 'Рассрочка',
+  s_manual: 'Вручную', s_cibc_email: 'Уведомление CIBC', s_receipt: 'Скан чека', s_pdf: 'PDF-счёт', s_csv: 'Импорт CSV',
+  required: 'Заполните это поле', saved: 'Сохранено', error: 'Ошибка: {e}', month: 'Месяц', members: 'Члены семьи', accounts: 'Счета',
+  overLimitWarn: 'Использовано более 75% лимита', promoEnds: 'Льготный период до {d}',
+}
+export type TKey = keyof Dict
+const dicts: Record<Lang, Dict> = { en, ru }
+
+interface Ctx { lang: Lang; setLang: (l: Lang) => void; t: (k: TKey, vars?: Record<string, string | number>) => string }
+const I18n = createContext<Ctx | null>(null)
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || (navigator.language.startsWith('ru') ? 'ru' : 'en'))
+  const setLang = (l: Lang) => { localStorage.setItem('lang', l); document.documentElement.lang = l; setLangState(l) }
+  const t = (k: TKey, vars?: Record<string, string | number>) => {
+    let s: string = dicts[lang][k] ?? en[k]
+    if (vars) for (const [v, x] of Object.entries(vars)) s = s.replace(`{${v}}`, String(x))
+    return s
+  }
+  return <I18n.Provider value={{ lang, setLang, t }}>{children}</I18n.Provider>
+}
+
+export function useI18n() {
+  const c = useContext(I18n)
+  if (!c) throw new Error('I18nProvider missing')
+  return c
+}
+
+export const catName = (c: { name_en: string; name_ru: string } | undefined, lang: Lang) => (c ? (lang === 'ru' ? c.name_ru : c.name_en) : '—')

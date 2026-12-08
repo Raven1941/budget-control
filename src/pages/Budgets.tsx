@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { useData } from '../lib/data'
+import { useI18n, catName } from '../lib/i18n'
+import { addMonths, fmtMoney } from '../lib/money'
+import { Bar, Card } from '../components/ui'
+import { MonthPicker } from '../components/MonthPicker'
+
+export default function Budgets() {
+  const { categories, budgets, month, store, refresh, summary, me } = useData()
+  const { t, lang } = useI18n()
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const canEdit = me?.role !== 'viewer'
+  const limit = (id: string) => budgets.find((b) => b.category_id === id && b.month === month)?.amount
+  const spent = (id: string) => summary?.categories.find((l) => l.category.id === id)?.spent ?? 0
+
+  async function saveOne(id: string) {
+    const v = draft[id]
+    if (v == null) return
+    await store.setBudget({ category_id: id, month, amount: Math.max(0, Number(v.replace(',', '.')) || 0) })
+    setDraft(({ [id]: _, ...rest }) => rest)
+    await refresh()
+  }
+  async function copyLast() {
+    const prev = addMonths(month, -1)
+    for (const b of budgets.filter((x) => x.month === prev)) await store.setBudget({ category_id: b.category_id, month, amount: b.amount })
+    await refresh()
+  }
+
+  return (
+    <div className="page">
+      <header className="page-head"><MonthPicker /></header>
+      {canEdit && <button type="button" className="btn" onClick={copyLast}>{t('copyLastMonth')}</button>}
+      <Card>
+        <h2>{t('budgets')}</h2>
+        {categories.filter((c) => c.kind !== 'income' && !c.archived).map((c) => {
+          const l = limit(c.id) ?? 0, s = spent(c.id), pct = l > 0 ? (s / l) * 100 : 0
+          return (
+            <div key={c.id} className="cat-line">
+              <div className="row-between">
+                <span className="strong">{catName(c, lang)}</span>
+                <span className="muted small">{fmtMoney(s, lang)}</span>
+              </div>
+              <div className="row-between gap">
+                <Bar pct={pct} tone={s > l && l > 0 ? 'over' : pct >= 90 ? 'warn' : 'ok'} />
+                <input className="budget-input" aria-label={`${t('monthlyLimit')} ${catName(c, lang)}`} inputMode="decimal" disabled={!canEdit}
+                  value={draft[c.id] ?? (l ? String(l) : '')} placeholder="0" onChange={(e) => setDraft({ ...draft, [c.id]: e.target.value })} onBlur={() => saveOne(c.id)} />
+              </div>
+            </div>
+          )
+        })}
+      </Card>
+    </div>
+  )
+}
