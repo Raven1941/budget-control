@@ -49,6 +49,13 @@ const en = {
   waitingApproval: 'Request sent. The family owner needs to approve you.', checkAgain: 'Check again', declined: 'The owner declined this request. Ask for a new code.',
   needsMigration3: 'Family invites need a one-time database update: run supabase/migrations/0003_family_invites.sql in Supabase SQL Editor.',
   shareText: 'Join our family budget. Open the link, sign in, and enter code {c}', you: 'you', confirmRemove: 'Remove {n} from the family?',
+  receipts: 'Receipts', scanReceipt: 'Scan receipt', takePhoto: 'Take photo', choosePhoto: 'Choose photo or PDF', scanHint: 'Photo of a receipt, or a PDF bill. The AI reads the store, date, total and items; you check before saving.',
+  uploading: 'Uploading…', reading: 'Reading the receipt…', checkFields: 'Check and fix anything that looks wrong', store: 'Store', address: 'Address', time: 'Time',
+  total: 'Total', tax: 'Tax', subtotal: 'Subtotal', payment: 'Payment', items: 'Items ({n})', note: 'Note', linkTo: 'Link to existing transaction', createExpense: 'Add as new expense',
+  receiptOnly: 'Save receipt only', saveReceipt: 'Save receipt', scanAnother: 'Scan another', savedReceipt: 'Receipt saved', openOriginal: 'Open original', linked: 'Linked',
+  noReceipts: 'No receipts yet. Tap Scan to add the first one.', searchReceipts: 'Store, item, amount or date', errNoKey: 'AI reading is not set up yet (Gemini key missing). Fill in the fields by hand.',
+  errQuota: 'The free AI limit is reached for now. Try again in a minute, or fill in by hand.', errScan: 'Could not read this receipt. Fill in the fields by hand.', errNotDeployed: 'The scan-receipt function is not deployed in Supabase yet. Fill in by hand.',
+  needsMigration4: 'Receipts need a one-time database update: run supabase/migrations/0004_receipts.sql in Supabase SQL Editor.', confirmDelete: 'Delete this receipt?', invoice: 'Invoice', retry: 'Try again',
 }
 type Dict = typeof en
 const ru: Dict = {
@@ -99,6 +106,13 @@ const ru: Dict = {
   waitingApproval: 'Запрос отправлен. Владелец семьи должен вас подтвердить.', checkAgain: 'Проверить снова', declined: 'Владелец отклонил запрос. Попросите новый код.',
   needsMigration3: 'Для приглашений нужно один раз обновить базу: выполните supabase/migrations/0003_family_invites.sql в Supabase SQL Editor.',
   shareText: 'Присоединяйся к нашему семейному бюджету. Открой ссылку, войди и введи код {c}', you: 'вы', confirmRemove: 'Удалить {n} из семьи?',
+  receipts: 'Чеки', scanReceipt: 'Сканировать чек', takePhoto: 'Сфотографировать', choosePhoto: 'Выбрать фото или PDF', scanHint: 'Фото чека или PDF-счёт. ИИ прочитает магазин, дату, сумму и товары; вы проверите перед сохранением.',
+  uploading: 'Загрузка…', reading: 'Читаю чек…', checkFields: 'Проверьте и исправьте, если что-то не так', store: 'Магазин', address: 'Адрес', time: 'Время',
+  total: 'Итого', tax: 'Налог', subtotal: 'Подытог', payment: 'Оплата', items: 'Товары ({n})', note: 'Заметка', linkTo: 'Привязать к существующей операции', createExpense: 'Добавить как новый расход',
+  receiptOnly: 'Сохранить только чек', saveReceipt: 'Сохранить чек', scanAnother: 'Сканировать ещё', savedReceipt: 'Чек сохранён', openOriginal: 'Открыть оригинал', linked: 'Привязан',
+  noReceipts: 'Чеков пока нет. Нажмите «Скан», чтобы добавить первый.', searchReceipts: 'Магазин, товар, сумма или дата', errNoKey: 'Чтение ИИ ещё не настроено (нет ключа Gemini). Заполните поля вручную.',
+  errQuota: 'Бесплатный лимит ИИ пока исчерпан. Попробуйте через минуту или заполните вручную.', errScan: 'Не удалось прочитать чек. Заполните поля вручную.', errNotDeployed: 'Функция scan-receipt ещё не установлена в Supabase. Заполните вручную.',
+  needsMigration4: 'Для чеков нужно один раз обновить базу: выполните supabase/migrations/0004_receipts.sql в Supabase SQL Editor.', confirmDelete: 'Удалить этот чек?', invoice: 'Счёт', retry: 'Повторить',
 }
 export type TKey = keyof Dict
 const dicts: Record<Lang, Dict> = { en, ru }
