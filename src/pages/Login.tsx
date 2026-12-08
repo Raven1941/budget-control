@@ -15,10 +15,17 @@ export function Login() {
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const sb = supabase!
+  const friendly = (m: string) => {
+    const x = m.toLowerCase()
+    if (x.includes('invalid login')) return t('errInvalid')
+    if (x.includes('already registered') || x.includes('already been registered')) return t('errExists')
+    if (x.includes('rate limit')) return t('errRate')
+    return m
+  }
 
   async function run(fn: () => Promise<{ error: { message: string } | null }>) {
     setBusy(true); setErr(null); setInfo(null)
-    try { const { error } = await fn(); if (error) setErr(error.message); return !error } finally { setBusy(false) }
+    try { const { error } = await fn(); if (error) setErr(friendly(error.message)); return !error } finally { setBusy(false) }
   }
 
   async function submitPassword(e: FormEvent) {

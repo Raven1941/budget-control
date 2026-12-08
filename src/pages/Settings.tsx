@@ -12,6 +12,13 @@ export default function Settings() {
   const { store, members, household, transactions, accounts, categories, me } = useData()
   const { t, lang, setLang } = useI18n()
   const [theme, setThemeState] = useState<Theme>(getTheme())
+  const [pw, setPw] = useState('')
+  const [pwMsg, setPwMsg] = useState<string | null>(null)
+  const savePw = async () => {
+    if (!supabase || pw.length < 8) return setPwMsg(t('passwordMin'))
+    const { error } = await supabase.auth.updateUser({ password: pw })
+    setPwMsg(error ? error.message : t('passwordSaved')); if (!error) setPw('')
+  }
   const change = async (l: 'en' | 'ru') => { setLang(l); try { await store.setLanguage(l) } catch { /* offline is fine */ } }
   const pickTheme = (x: Theme) => { setTheme(x); setThemeState(x) }
   const exportAll = () => downloadText(`family-budget-all-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -66,6 +73,17 @@ export default function Settings() {
           </div>
         ))}
       </Card>
+
+      {store.mode === 'supabase' && (<>
+        <div className="section-title"><h2>{t('setPassword')}</h2></div>
+        <Card>
+          <div className="row-between gap">
+            <input className="budget-input grow" style={{ width: 'auto' }} type="password" autoComplete="new-password" aria-label={t('password')} value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t('passwordMin')} />
+            <button type="button" className="btn primary" onClick={savePw}>{t('save')}</button>
+          </div>
+          {pwMsg && <p className="muted small">{pwMsg}</p>}
+        </Card>
+      </>)}
 
       {!standalone && <p className="note">{t('addToHome')}</p>}
 
