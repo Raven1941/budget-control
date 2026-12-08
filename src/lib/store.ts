@@ -11,6 +11,8 @@ export interface DataStore {
   accounts(): Promise<Account[]>
   addAccount(a: NewAccount): Promise<void>
   updateAccount(id: string, patch: Partial<Account>): Promise<void>
+  /** Throws Error('has_transactions') if any transaction uses the account. */
+  deleteAccount(id: string): Promise<void>
   categories(): Promise<Category[]>
   addCategory(c: NewCategory): Promise<string>
   /** Throws Error('needs_migration_5') when icon/picture columns are missing. */
