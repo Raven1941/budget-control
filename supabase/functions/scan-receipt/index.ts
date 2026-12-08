@@ -3,6 +3,9 @@
 // asks Google Gemini (free tier) to pull out the store, date, totals and items, and returns JSON.
 // Nothing is saved here: the app shows the result to the user, who checks it and saves.
 //
+// It also handles { action: 'join' }: joining a family from an invite link with name + email + password
+// (needs migration 0006). That part uses the service role key, which Supabase gives every Edge Function.
+//
 // Setup (once): Supabase Dashboard -> Edge Functions -> Deploy a new function -> Via editor,
 // name it  scan-receipt , paste this file, Deploy. Then Edge Functions -> Secrets -> add
 // GEMINI_API_KEY (from https://aistudio.google.com/api-keys). Optional: GEMINI_MODEL.
@@ -56,9 +59,49 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin)
 }
 
+type JoinBody = { action: 'join'; code?: string; email?: string; password?: string; name?: string; lang?: string }
+
+/** Join from an invite link: create the account (or give an empty, passwordless account its password)
+ *  and send the join request. The family owner still approves it. */
+async function join(b: JoinBody): Promise<Response> {
+  const code = (b.code ?? '').trim(), email = (b.email ?? '').trim().toLowerCase()
+  const password = b.password ?? '', name = (b.name ?? '').trim(), lang = b.lang === 'ru' ? 'ru' : 'en'
+  if (!code || !/^\S+@\S+\.\S+$/.test(email) || !name) return reply({ error: 'bad_request' }, 400)
+  if (password.length < 8) return reply({ error: 'password' }, 400)
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!service) return reply({ error: 'server' }, 500)
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, service, { auth: { persistSession: false, autoRefreshToken: false } })
+
+  const chk = await admin.rpc('invite_signup_check', { p_code: code, p_email: email })
+  if (chk.error) return reply({ error: /function|schema cache/i.test(chk.error.message) ? 'needs_migration_6' : 'server', detail: chk.error.message }, 500)
+  const c = chk.data as { error?: string; invite_id: string; user_id: string | null; has_password: boolean; is_member: boolean }
+  if (c.error) return reply({ error: c.error }, 400) // 'invite' | 'email'
+
+  let userId = c.user_id
+  if (!userId) {
+    const r = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } })
+    if (r.error || !r.data.user) return reply({ error: 'server', detail: r.error?.message }, 500)
+    userId = r.data.user.id
+  } else if (c.has_password || c.is_member) {
+    // A real account already exists: never change its password from here. They sign in normally.
+    return reply({ error: 'account_exists' }, 409)
+  } else {
+    // Account made earlier by an email link/code, never finished: give it this password.
+    const r = await admin.auth.admin.updateUserById(userId, { password, email_confirm: true })
+    if (r.error) return reply({ error: 'server', detail: r.error.message }, 500)
+  }
+  const jr = await admin.rpc('invite_signup_request', { p_invite: c.invite_id, p_user: userId, p_name: name, p_language: lang })
+  if (jr.error) return reply({ error: 'server', detail: jr.error.message }, 500)
+  return reply({ ok: true })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return reply({ error: 'method' }, 405)
+
+  let raw: Record<string, unknown>
+  try { raw = await req.json() } catch { return reply({ error: 'bad_request' }, 400) }
+  if (raw.action === 'join') return join(raw as JoinBody)
 
   const apiKey = Deno.env.get('GEMINI_API_KEY')
   if (!apiKey) return reply({ error: 'no_key' }, 500)
@@ -71,8 +114,7 @@ Deno.serve(async (req) => {
   const { data: user } = await sb.auth.getUser()
   if (!user?.user) return reply({ error: 'auth' }, 401)
 
-  let body: { path?: string; categories?: string[] }
-  try { body = await req.json() } catch { return reply({ error: 'bad_request' }, 400) }
+  const body = raw as { path?: string; categories?: string[] }
   if (!body.path) return reply({ error: 'bad_request' }, 400)
 
   const file = await sb.storage.from('receipts').download(body.path)

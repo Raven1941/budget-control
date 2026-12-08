@@ -29,12 +29,28 @@ function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
 }
 
 /** Supabase-backed store for the signed-in user's (first) household. */
+/** Join a family from an invite (no sign-in yet): creates the account with this password and sends the join request.
+ *  Throws Error('invite' | 'email' | 'account_exists' | 'password' | 'needs_migration_6' | 'not_deployed' | ...). */
+export async function joinWithInvite(p: { code: string; email: string; password: string; name: string; lang: string }): Promise<void> {
+  if (!supabase) throw new Error('not_deployed')
+  let code = 'not_deployed'
+  for (const name of SCAN_FUNCTIONS) {
+    const { error } = await supabase.functions.invoke(name, { body: { action: 'join', ...p } })
+    if (!error) return
+    code = 'not_deployed'
+    const ctx = (error as { context?: Response }).context
+    if (ctx && typeof ctx.json === 'function') { try { code = (await ctx.json()).error ?? 'not_deployed' } catch { /* keep */ } }
+    if (code !== 'not_deployed') break
+  }
+  throw new Error(code)
+}
+
 export function makeSupabaseStore(sb: SupabaseClient): DataStore {
   let hid: string | null = null
   const householdId = async () => {
     if (hid) return hid
     const { data: u } = await sb.auth.getUser()
-    const rows = ok(await sb.from('household_members').select('household_id').eq('user_id', u.user?.id ?? '').limit(1))
+    const rows = ok(await sb.from('household_members').select('household_id').eq('user_id', u.user?.id ?? '').order('created_at', { ascending: false }).limit(1))
     hid = (rows as { household_id: string }[])[0]?.household_id ?? null
     if (!hid) throw new Error('NO_HOUSEHOLD')
     return hid
