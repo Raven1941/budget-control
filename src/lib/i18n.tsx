@@ -27,6 +27,12 @@ const en = {
   s_manual: 'Manual', s_cibc_email: 'CIBC alert', s_receipt: 'Receipt scan', s_pdf: 'PDF invoice', s_csv: 'CSV import',
   required: 'Please fill in this field', saved: 'Saved', error: 'Something went wrong: {e}', month: 'Month', members: 'Family members', accounts: 'Accounts',
   overLimitWarn: 'Over 75% of limit used', promoEnds: '0% promo ends {d}',
+  appearance: 'Appearance', themeAuto: 'Auto', themeLight: 'Light', themeDark: 'Dark', hello: 'Hello, {n}',
+  spendingByCategory: 'Spending by category', last6Months: 'Last 6 months', expenses: 'Expenses', exportCsv: 'Export CSV',
+  filters: 'Filters', anyCategory: 'All categories', anyAccount: 'All accounts', anyMember: 'Everyone', thisMonthOnly: 'This month only',
+  shown: '{n} shown', outTotal: 'Out {x}', inTotal: 'In {x}', noResults: 'Nothing found', noTxYet: 'No transactions yet. Tap + to add the first one.',
+  scan: 'Scan', soon: 'soon', addToHome: 'Tip: on iPhone tap Share, then "Add to Home Screen" to open this like an app.', general: 'General', data: 'Data',
+  vsLastMonth: '{x} vs last month', topCategory: 'Top category',
 }
 type Dict = typeof en
 const ru: Dict = {
@@ -55,6 +61,12 @@ const ru: Dict = {
   s_manual: 'Вручную', s_cibc_email: 'Уведомление CIBC', s_receipt: 'Скан чека', s_pdf: 'PDF-счёт', s_csv: 'Импорт CSV',
   required: 'Заполните это поле', saved: 'Сохранено', error: 'Ошибка: {e}', month: 'Месяц', members: 'Члены семьи', accounts: 'Счета',
   overLimitWarn: 'Использовано более 75% лимита', promoEnds: 'Льготный период до {d}',
+  appearance: 'Оформление', themeAuto: 'Авто', themeLight: 'Светлая', themeDark: 'Тёмная', hello: 'Привет, {n}',
+  spendingByCategory: 'Расходы по категориям', last6Months: 'Последние 6 месяцев', expenses: 'Расходы', exportCsv: 'Экспорт CSV',
+  filters: 'Фильтры', anyCategory: 'Все категории', anyAccount: 'Все счета', anyMember: 'Все', thisMonthOnly: 'Только этот месяц',
+  shown: 'Показано: {n}', outTotal: 'Расход {x}', inTotal: 'Доход {x}', noResults: 'Ничего не найдено', noTxYet: 'Операций пока нет. Нажмите +, чтобы добавить первую.',
+  scan: 'Скан', soon: 'скоро', addToHome: 'Совет: на iPhone нажмите «Поделиться», затем «На экран „Домой“», чтобы открывать как приложение.', general: 'Общие', data: 'Данные',
+  vsLastMonth: '{x} к прошлому месяцу', topCategory: 'Главная категория',
 }
 export type TKey = keyof Dict
 const dicts: Record<Lang, Dict> = { en, ru }

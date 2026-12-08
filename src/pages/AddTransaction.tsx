@@ -6,7 +6,7 @@ import { suggestCategory } from '../lib/budget'
 import { todayISO } from '../lib/demoStore'
 import { isCredit } from '../lib/types'
 import type { Currency, Direction, NewTransaction } from '../lib/types'
-import { Field } from '../components/ui'
+import { CatIcon, Field } from '../components/ui'
 
 const DEFAULT_FX: Record<Currency, number> = { CAD: 1, USD: 1.39, UAH: 0.033 } // editable per transaction
 
@@ -20,12 +20,12 @@ export default function AddTransaction() {
   const cashAccts = active.filter((a) => !isCredit(a.kind))
   const creditAccts = active.filter((a) => isCredit(a.kind))
 
-  const [direction, setDirection] = useState<Direction>(editing?.direction ?? 'expense')
+  const [direction, setDirection] = useState<Direction>(editing?.direction ?? (['income', 'transfer'].includes(params.get('type') ?? '') ? params.get('type') as Direction : 'expense'))
   const [amount, setAmount] = useState(editing ? String(editing.amount) : '')
   const [merchant, setMerchant] = useState(editing?.merchant ?? '')
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? '')
   const [date, setDate] = useState(editing?.txn_date ?? todayISO())
-  const [accountId, setAccountId] = useState(editing?.account_id ?? active[0]?.id ?? '')
+  const [accountId, setAccountId] = useState(editing?.account_id ?? (params.get('type') ? cashAccts[0]?.id : active[0]?.id) ?? '')
   const [toAccountId, setToAccountId] = useState(editing?.to_account_id ?? creditAccts[0]?.id ?? '')
   const [fx, setFx] = useState(editing ? String(editing.fx_rate) : '1')
   const [remember, setRemember] = useState(false)
@@ -87,17 +87,19 @@ export default function AddTransaction() {
       {direction !== 'transfer' && (
         <Field label={t('merchant')}><input value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Sobeys" /></Field>
       )}
-      <div className="grid-2">
-        {direction !== 'transfer' && (
-          <Field label={t('category')}>
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">—</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{catName(c, lang)}</option>)}
-            </select>
-          </Field>
-        )}
-        <Field label={t('date')}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-      </div>
+      {direction !== 'transfer' && (
+        <div className="field">
+          <span>{t('category')}</span>
+          <div className="cat-grid" role="radiogroup" aria-label={t('category')}>
+            {cats.map((c) => (
+              <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} className={`cat-tile ${categoryId === c.id ? 'on' : ''}`} onClick={() => setCategoryId(c.id)}>
+                <CatIcon category={c} size="sm" /><span>{catName(c, lang)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <Field label={t('date')}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       <Field label={direction === 'expense' ? t('paidWith') : direction === 'income' ? t('depositTo') : t('payFrom')}>
         <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           {fromList.map((a) => <option key={a.id} value={a.id}>{a.name}{a.last4 ? ` ••${a.last4}` : ''} ({t(`k_${a.kind}`)})</option>)}

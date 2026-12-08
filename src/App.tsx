@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HashRouter, NavLink, Route, Routes, Link } from 'react-router-dom'
+import { HashRouter, NavLink, Route, Routes, Link, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { DataProvider, useData } from './lib/data'
@@ -17,13 +17,14 @@ import { Login, Onboarding } from './pages/Login'
 function Shell() {
   const { t } = useI18n()
   const { loading, error, refresh } = useData()
-  if (loading) return <div className="page center muted">…</div>
+  const onAdd = useLocation().pathname === '/add'
+  if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
   const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more]]
   return (
     <div className="shell">
       <nav className="sidenav" aria-label="Main">
-        <div className="brand"><span className="logo"><Icon d={ICONS.home} size={18} /></span>{t('appName')}</div>
+        <div className="brand"><img src="/favicon.svg" alt="" width={36} height={36} style={{ borderRadius: 11 }} />{t('appName')}</div>
         {items.map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
         <Link to="/add" className="btn primary">+ {t('newTransaction')}</Link>
       </nav>
@@ -38,11 +39,11 @@ function Shell() {
           <Route path="/settings" element={<Settings />} />
         </Routes>
       </main>
-      <nav className="tabbar" aria-label="Menu">
+      {!onAdd && <nav className="tabbar" aria-label="Menu">
         {items.slice(0, 2).map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
         <Link to="/add" className="fab" aria-label={t('newTransaction')}><Icon d={ICONS.plus} size={26} /></Link>
         {items.slice(3, 5).map(([to, label, d]) => <NavLink key={to} to={to}><Icon d={d} />{label}</NavLink>)}
-      </nav>
+      </nav>}
     </div>
   )
 }
@@ -57,7 +58,7 @@ function Root() {
     return () => data.subscription.unsubscribe()
   }, [])
   if (!supabase) return <DataProvider store={demoStore}><Shell /></DataProvider>
-  if (session === undefined) return <div className="page center muted">…</div>
+  if (session === undefined) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (!session) return <Login />
   return <DataProvider store={sbStore!}><Shell /></DataProvider>
 }

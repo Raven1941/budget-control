@@ -5,18 +5,24 @@ import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney } from '../lib/money'
 import { isCredit } from '../lib/types'
 import type { Transaction } from '../lib/types'
-import { Card, Icon, ICONS, SourceBadge } from '../components/ui'
+import { Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
+import { transactionsCsv, downloadText } from '../lib/csv'
 
 type Filter = 'all' | 'review' | 'credit' | 'income'
 
 export default function Activity() {
-  const { transactions, categories, accounts, members, store, refresh, me } = useData()
+  const { transactions, categories, accounts, members, store, refresh, me, month } = useData()
   const { t, lang } = useI18n()
   const [params, setParams] = useSearchParams()
   const filter = (params.get('filter') as Filter) || 'all'
   const [q, setQ] = useState('')
-  const catById = new Map(categories.map((c) => [c.id, c]))
-  const accById = new Map(accounts.map((a) => [a.id, a]))
+  const [showFilters, setShowFilters] = useState(false)
+  const [catF, setCatF] = useState('')
+  const [accF, setAccF] = useState('')
+  const [memF, setMemF] = useState('')
+  const [monthOnly, setMonthOnly] = useState(false)
+  const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const memberName = (id: string | null) => members.find((x) => x.user_id === id)?.display_name ?? ''
   const canEdit = me?.role !== 'viewer'
 
@@ -27,9 +33,16 @@ export default function Activity() {
         || (filter === 'review' && x.status === 'review')
         || (filter === 'credit' && isCredit(accById.get(x.account_id)?.kind ?? 'cash') && x.direction === 'expense')
         || (filter === 'income' && x.direction === 'income'))
-      .filter((x) => !needle || (x.merchant ?? '').toLowerCase().includes(needle) || String(x.amount).includes(needle))
+      .filter((x) => !needle || (x.merchant ?? '').toLowerCase().includes(needle) || (x.note ?? '').toLowerCase().includes(needle) || String(x.amount).includes(needle)
+        || catName(catById.get(x.category_id ?? ''), lang).toLowerCase().includes(needle))
+      .filter((x) => (!catF || x.category_id === catF) && (!accF || x.account_id === accF || x.to_account_id === accF) && (!memF || x.member_user_id === memF))
+      .filter((x) => !monthOnly || x.txn_date.slice(0, 7) === month.slice(0, 7))
       .sort((a, b) => (a.txn_date < b.txn_date ? 1 : a.txn_date > b.txn_date ? -1 : 0))
-  }, [transactions, filter, q, accById])
+  }, [transactions, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
+  const outSum = rows.filter((x) => x.direction === 'expense').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0)
+  const inSum = rows.filter((x) => x.direction === 'income').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0)
+  const activeFilters = [catF, accF, memF].filter(Boolean).length + (monthOnly ? 1 : 0)
+  const exportCsv = () => downloadText(`family-budget-${new Date().toISOString().slice(0, 10)}.csv`, transactionsCsv(rows, { accounts, categories, members, lang }))
 
   const groups = new Map<string, Transaction[]>()
   for (const r of rows) groups.set(r.txn_date, [...(groups.get(r.txn_date) ?? []), r])
@@ -44,28 +57,56 @@ export default function Activity() {
     <div className="page">
       <header className="page-head">
         <h1>{t('transactions')}</h1>
-        {canEdit && <Link to="/add" className="icon-btn primary" aria-label={t('newTransaction')}><Icon d={ICONS.plus} /></Link>}
+        <div className="row-actions" style={{ marginTop: 0 }}>
+          <button type="button" className="icon-btn" aria-label={t('exportCsv')} title={t('exportCsv')} onClick={exportCsv}><Icon d={ICONS.download} /></button>
+          {canEdit && <Link to="/add" className="icon-btn primary" aria-label={t('newTransaction')}><Icon d={ICONS.plus} /></Link>}
+        </div>
       </header>
-      <label className="field"><span>{t('search')}</span>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} />
-      </label>
+      <div className="row-between gap">
+        <label className="search grow"><Icon d={ICONS.search} size={18} />
+          <input className="search-input" type="search" aria-label={t('search')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('searchPh')} />
+        </label>
+        <button type="button" className={`icon-btn ${activeFilters ? 'primary' : ''}`} aria-expanded={showFilters} aria-label={t('filters')} onClick={() => setShowFilters(!showFilters)}><Icon d={ICONS.filter} /></button>
+      </div>
+      {showFilters && (
+        <Card className="filters">
+          <select className="search-input" style={{ paddingLeft: 12 }} aria-label={t('category')} value={catF} onChange={(e) => setCatF(e.target.value)}>
+            <option value="">{t('anyCategory')}</option>
+            {categories.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{catName(c, lang)}</option>)}
+          </select>
+          <select className="search-input" style={{ paddingLeft: 12 }} aria-label={t('accounts')} value={accF} onChange={(e) => setAccF(e.target.value)}>
+            <option value="">{t('anyAccount')}</option>
+            {accounts.filter((a) => !a.archived).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          {members.length > 1 && (
+            <select className="search-input" style={{ paddingLeft: 12 }} aria-label={t('member')} value={memF} onChange={(e) => setMemF(e.target.value)}>
+              <option value="">{t('anyMember')}</option>
+              {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
+            </select>
+          )}
+          <label className="check"><input type="checkbox" checked={monthOnly} onChange={(e) => setMonthOnly(e.target.checked)} />{t('thisMonthOnly')}</label>
+        </Card>
+      )}
       <div className="chips">
         {chips.map(([f, label]) => (
           <button key={f} type="button" className={`chip ${filter === f ? (f === 'review' ? 'chip-warn' : 'chip-on') : ''}`} onClick={() => setParams(f === 'all' ? {} : { filter: f })}>{label}</button>
         ))}
       </div>
 
+      <div className="sum-strip"><span>{t('shown', { n: rows.length })}</span><span>{t('outTotal', { x: '' })}<b>{fmtMoney(outSum, lang)}</b> · {t('inTotal', { x: '' })}<b>{fmtMoney(inSum, lang)}</b></span></div>
+      {rows.length === 0 && <Card><div className="empty"><div className="big">🔍</div>{transactions.length ? t('noResults') : t('noTxYet')}</div></Card>}
       {[...groups.entries()].map(([date, list]) => (
         <div key={date}>
-          <div className="day-label">{fmtDate(date)}</div>
+          <div className="day-label"><span>{fmtDate(date)}</span><span>{(() => { const d = list.filter((x) => x.direction === 'expense').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0); return d > 0 ? `−${fmtMoney(d, lang)}` : '' })()}</span></div>
           <Card className="list-card">
             {list.map((x) => {
               const acc = accById.get(x.account_id)
               const to = x.to_account_id ? accById.get(x.to_account_id) : null
               return (
                 <div key={x.id} className={`tx-row ${x.status === 'review' ? 'is-review' : ''}`}>
+                  <CatIcon category={x.direction === 'transfer' ? null : catById.get(x.category_id ?? '')} />
                   <div className="grow">
-                    <div className="strong">{x.merchant || (to ? `→ ${to.name}` : catName(catById.get(x.category_id ?? ''), lang))}</div>
+                    <div className="strong ellipsis">{x.merchant || (to ? `→ ${to.name}` : catName(catById.get(x.category_id ?? ''), lang))}</div>
                     <div className="muted small">
                       {x.direction === 'transfer' ? t('debtPayment') : catName(catById.get(x.category_id ?? ''), lang)} · {acc?.name}{acc?.last4 ? ` ••${acc.last4}` : ''} · {memberName(x.member_user_id)} <SourceBadge source={x.source} />
                     </div>

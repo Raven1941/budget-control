@@ -47,9 +47,13 @@ export function Login() {
 
   return (
     <div className="page narrow">
-      <div className="row-between"><h1>{t('appName')}</h1>
-        <button type="button" className="btn sm" onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}>{lang === 'en' ? 'RU' : 'EN'}</button></div>
-      <h2>{signUp ? t('createAccount') : t('signIn')}</h2>
+      <div className="row-between" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn sm" onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}>{lang === 'en' ? 'Русский' : 'English'}</button></div>
+      <div className="auth-hero">
+        <img src="/favicon.svg" alt="" width={72} height={72} style={{ borderRadius: 22, boxShadow: 'var(--shadow-lg)' }} />
+        <h1>{t('appName')}</h1>
+        <div className="muted">{signUp ? t('createAccount') : t('signIn')}</div>
+      </div>
       <div className="segmented" role="tablist">
         <button type="button" role="tab" aria-selected={method === 'password'} className={method === 'password' ? 'on' : ''} onClick={() => setMethod('password')}>{t('byPassword')}</button>
         <button type="button" role="tab" aria-selected={method === 'code'} className={method === 'code' ? 'on' : ''} onClick={() => { setMethod('code'); setSignUp(false) }}>{t('byCode')}</button>
@@ -98,7 +102,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   }
   return (
     <form className="page narrow" onSubmit={submit}>
-      <h1>{t('createHousehold')}</h1>
+      <div className="auth-hero"><img src="/favicon.svg" alt="" width={64} height={64} style={{ borderRadius: 20 }} /><h1>{t('createHousehold')}</h1></div>
       <Field label={t('yourName')}><input required value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label={t('householdName')}><input value={family} onChange={(e) => setFamily(e.target.value)} /></Field>
       {err && <p className="error" role="alert">{err}</p>}
