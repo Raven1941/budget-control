@@ -169,7 +169,9 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
         // FunctionsHttpError carries our JSON body; a fetch error means this name isn't deployed: try the next one
         code = 'not_deployed'
         const ctx = (error as { context?: Response }).context
-        if (ctx && typeof ctx.json === 'function') { try { code = (await ctx.json()).error ?? 'not_deployed' } catch { /* keep */ } }
+        if (ctx && typeof ctx.json === 'function') {
+          try { const j = await ctx.json(); code = j.error ?? 'not_deployed'; if (j.detail) code += '|' + String(j.detail).slice(0, 160) } catch { /* keep */ }
+        }
         if (code !== 'not_deployed') break
       }
       throw new Error(code)

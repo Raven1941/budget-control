@@ -129,22 +129,25 @@ Amounts are plain numbers (12.34), positive. Dates as YYYY-MM-DD; Canadian recei
 items: each purchased line (skip totals, taxes, payments, change, savings lines), at most 60.
 category_hint must be one of: ${cats || 'Groceries, Household, Eating out, Transport and fuel, Health and pharmacy, Utilities, Other'}.`
 
-  try {
-    const ai = new GoogleGenAI({ apiKey })
-    const r = await ai.interactions.create({
-      model: MODEL,
-      input: [
-        { type: 'text', text: prompt },
-        mime === 'application/pdf' ? { type: 'document', data, mime_type: 'application/pdf' } : { type: 'image', data, mime_type: mime },
-      ],
-      response_format: { type: 'text', mime_type: 'application/json', schema: SCHEMA },
-      generation_config: { thinking_level: 'low' },
-    })
-    const out = JSON.parse(r.output_text ?? '{}')
-    return reply({ result: out, model: MODEL })
-  } catch (e) {
-    const msg = String((e as Error)?.message ?? e)
-    if (/429|quota|rate/i.test(msg)) return reply({ error: 'quota' }, 429)
-    return reply({ error: 'ai', detail: msg.slice(0, 300) }, 502)
+  // Try the chosen model first, then lighter free-tier models if it is busy, missing or over quota.
+  const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])]
+  const ai = new GoogleGenAI({ apiKey })
+  let last = ''
+  for (const model of models) {
+    try {
+      const r = await ai.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: mime, data } }] }],
+        config: { responseMimeType: 'application/json', responseJsonSchema: SCHEMA, temperature: 0 },
+      })
+      const text = (r.text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '')
+      return reply({ result: JSON.parse(text || '{}'), model })
+    } catch (e) {
+      last = String((e as Error)?.message ?? e)
+      console.error('scan failed on', model, last.slice(0, 500))
+    }
   }
+  if (/429|quota|rate|RESOURCE_EXHAUSTED/i.test(last)) return reply({ error: 'quota', detail: last.slice(0, 300) }, 429)
+  if (/API key|API_KEY|PERMISSION_DENIED|401|403/i.test(last)) return reply({ error: 'bad_key', detail: last.slice(0, 300) }, 502)
+  return reply({ error: 'ai', detail: last.slice(0, 300) }, 502)
 })
