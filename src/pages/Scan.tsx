@@ -11,7 +11,7 @@ import { Card, Field, Icon, ICONS } from '../components/ui'
 type Stage = 'pick' | 'upload' | 'read' | 'review' | 'saving'
 type Link_ = 'link' | 'new' | 'none'
 
-const ERRS: Record<string, TKey> = { no_key: 'errNoKey', quota: 'errQuota', not_deployed: 'errNotDeployed' }
+const ERRS: Record<string, TKey> = { no_key: 'errNoKey', quota: 'errQuota', not_deployed: 'errNotDeployed', bad_key: 'errBadKey' }
 
 export default function Scan() {
   const { store, categories, accounts, transactions, refresh, me } = useData()
@@ -52,7 +52,8 @@ export default function Scan() {
       try {
         r = await store.scanReceipt(p, cats.map((c) => c.name_en))
       } catch (e) {
-        setWarn(t(ERRS[(e as Error).message] ?? 'errScan'))
+        const [code, detail] = (e as Error).message.split('|')
+        setWarn(t(ERRS[code] ?? 'errScan') + (detail && !ERRS[code] ? ` (${detail})` : ''))
       }
       apply(r)
       setStage('review')

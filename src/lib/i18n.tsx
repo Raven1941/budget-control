@@ -59,7 +59,7 @@ const en = {
   total: 'Total', tax: 'Tax', subtotal: 'Subtotal', payment: 'Payment', items: 'Items ({n})', note: 'Note', linkTo: 'Link to existing transaction', createExpense: 'Add as new expense',
   receiptOnly: 'Save receipt only', saveReceipt: 'Save receipt', scanAnother: 'Scan another', savedReceipt: 'Receipt saved', openOriginal: 'Open original', linked: 'Linked',
   noReceipts: 'No receipts yet. Tap Scan to add the first one.', searchReceipts: 'Store, item, amount or date', errNoKey: 'AI reading is not set up yet (Gemini key missing). Fill in the fields by hand.',
-  errQuota: 'The free AI limit is reached for now. Try again in a minute, or fill in by hand.', errScan: 'Could not read this receipt. Fill in the fields by hand.', errNotDeployed: 'The scan-receipt function is not deployed in Supabase yet. Fill in by hand.',
+  errQuota: 'The free AI limit is reached for now. Try again in a minute, or fill in by hand.', errScan: 'Could not read this receipt. Fill in the fields by hand.', errBadKey: 'Google rejected the Gemini key. Check GEMINI_API_KEY in Supabase secrets (it starts with AIza).', errNotDeployed: 'The scan-receipt function is not deployed in Supabase yet. Fill in by hand.',
   needsMigration4: 'Receipts need a one-time database update: run supabase/migrations/0004_receipts.sql in Supabase SQL Editor.', confirmDelete: 'Delete this receipt?', invoice: 'Invoice', retry: 'Try again',
 }
 type Dict = typeof en
@@ -121,7 +121,7 @@ const ru: Dict = {
   total: 'Итого', tax: 'Налог', subtotal: 'Подытог', payment: 'Оплата', items: 'Товары ({n})', note: 'Заметка', linkTo: 'Привязать к существующей операции', createExpense: 'Добавить как новый расход',
   receiptOnly: 'Сохранить только чек', saveReceipt: 'Сохранить чек', scanAnother: 'Сканировать ещё', savedReceipt: 'Чек сохранён', openOriginal: 'Открыть оригинал', linked: 'Привязан',
   noReceipts: 'Чеков пока нет. Нажмите «Скан», чтобы добавить первый.', searchReceipts: 'Магазин, товар, сумма или дата', errNoKey: 'Чтение ИИ ещё не настроено (нет ключа Gemini). Заполните поля вручную.',
-  errQuota: 'Бесплатный лимит ИИ пока исчерпан. Попробуйте через минуту или заполните вручную.', errScan: 'Не удалось прочитать чек. Заполните поля вручную.', errNotDeployed: 'Функция scan-receipt ещё не установлена в Supabase. Заполните вручную.',
+  errQuota: 'Бесплатный лимит ИИ пока исчерпан. Попробуйте через минуту или заполните вручную.', errScan: 'Не удалось прочитать чек. Заполните поля вручную.', errBadKey: 'Google не принял ключ Gemini. Проверьте GEMINI_API_KEY в секретах Supabase (начинается с AIza).', errNotDeployed: 'Функция scan-receipt ещё не установлена в Supabase. Заполните вручную.',
   needsMigration4: 'Для чеков нужно один раз обновить базу: выполните supabase/migrations/0004_receipts.sql в Supabase SQL Editor.', confirmDelete: 'Удалить этот чек?', invoice: 'Счёт', retry: 'Повторить',
 }
 export type TKey = keyof Dict
