@@ -67,6 +67,9 @@ export interface Budget {
   amount: number
 }
 
+/** One part of a split expense: this much of the amount goes to this category. */
+export interface TxSplit { category_id: string; amount: number }
+
 export type Direction = 'expense' | 'income' | 'transfer'
 export type Source = 'manual' | 'cibc_email' | 'receipt' | 'pdf' | 'csv'
 
@@ -85,6 +88,9 @@ export interface Transaction {
   note: string | null
   source: Source
   status: 'confirmed' | 'review'
+  /** Set when one bill is split across categories (2+ parts adding up to amount).
+   *  category_id then holds the biggest part. Needs migration 0007. */
+  splits?: TxSplit[] | null
 }
 
 export type NewTransaction = Omit<Transaction, 'id'>
@@ -127,7 +133,7 @@ export interface JoinRequest {
   created_at: string
 }
 
-export interface ReceiptItem { name: string; quantity: number | null; unit_price: number | null; total: number | null }
+export interface ReceiptItem { name: string; quantity: number | null; unit_price: number | null; total: number | null; /** English category name the AI picked for this line. */ category?: string | null }
 
 /** What a scan reads off a receipt or invoice. Every field may be missing; the user checks it before saving. */
 export interface ScanResult {

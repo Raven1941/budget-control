@@ -50,7 +50,8 @@ function seed(): DB {
     t({ account_id: 'visa', direction: 'expense', amount: 54.99, txn_date: d(6), category_id: 'household', merchant: 'Canadian Tire', source: 'receipt', member_user_id: 'partner' }),
     t({ account_id: 'visa', direction: 'expense', amount: 38.45, txn_date: d(6), category_id: 'health', merchant: 'Shoppers Drug Mart', source: 'receipt', status: 'review', member_user_id: 'partner' }),
     t({ account_id: 'visa', direction: 'expense', amount: 96.32, txn_date: d(7), category_id: 'groceries', merchant: 'Sobeys', source: 'cibc_email' }),
-    t({ account_id: 'visa', direction: 'expense', amount: 214.67, txn_date: d(7), category_id: 'groceries', merchant: 'Costco Wholesale', source: 'cibc_email', status: 'review' }),
+    t({ account_id: 'visa', direction: 'expense', amount: 214.67, txn_date: d(7), category_id: 'groceries', merchant: 'Costco Wholesale', source: 'receipt',
+      splits: [{ category_id: 'groceries', amount: 146.2 }, { category_id: 'household', amount: 49.98 }, { category_id: 'health', amount: 18.49 }] }),
     t({ account_id: 'visa', direction: 'expense', amount: 72.1, txn_date: d(7), category_id: 'transport', merchant: 'Irving Oil', source: 'cibc_email', status: 'review', member_user_id: 'partner' }),
     t({ account_id: 'loc', direction: 'expense', amount: 51.2, txn_date: d(7), category_id: 'interest', merchant: 'Line of credit interest', source: 'cibc_email' }),
   ]
@@ -168,8 +169,9 @@ export const demoStore: DataStore = {
     await new Promise((r) => setTimeout(r, 1200))
     return {
       doc_type: 'receipt', merchant: 'Sobeys', address: '1595 Bedford Hwy, Bedford NS', purchase_date: toISODate(new Date()), purchase_time: '14:32',
-      currency: 'CAD', subtotal: 16.36, tax: 2.17, total: 18.53, payment_method: 'visa', card_last4: '1234', category_hint: 'Groceries', language: 'en',
-      items: [{ name: '2% Milk 4L', quantity: 1, unit_price: 6.49, total: 6.49 }, { name: 'Bananas 1.2 kg', quantity: null, unit_price: null, total: 1.89 }, { name: 'Cheerios', quantity: 2, unit_price: 3.99, total: 7.98 }],
+      currency: 'CAD', subtotal: 28.35, tax: 1.80, total: 30.15, payment_method: 'visa', card_last4: '1234', category_hint: 'Groceries', language: 'en',
+      items: [{ name: '2% Milk 4L', quantity: 1, unit_price: 6.49, total: 6.49, category: 'Groceries' }, { name: 'Bananas 1.2 kg', quantity: null, unit_price: null, total: 1.89, category: 'Groceries' },
+        { name: 'Cheerios', quantity: 2, unit_price: 3.99, total: 7.98, category: 'Groceries' }, { name: 'Tide Pods 42ct', quantity: 1, unit_price: 11.99, total: 11.99, category: 'Household' }],
     }
   },
   deleteRecurring: (id) => mut((db) => { db.recurring = (db.recurring ?? []).filter((x) => x.id !== id) }),

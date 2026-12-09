@@ -33,10 +33,12 @@ export const ICONS = {
   camera: 'M4 8a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   receipt: 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  split: 'M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.17-2.83L3 3M21 3l-7.17 7.17',
+  x: 'M18 6 6 18M6 6l12 12',
   wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',
 }
 
-export function CatIcon({ category, size = 'md' }: { category: CatLike | undefined | null; size?: 'md' | 'sm' | 'lg' }) {
+export function CatIcon({ category, size = 'md' }: { category: CatLike | undefined | null; size?: 'md' | 'sm' | 'lg' | 'xs' }) {
   const { emoji, color } = catStyle(category)
   if (category?.image_url) return <span className={`cat-ico img ${size}`} aria-hidden="true"><img src={category.image_url} alt="" loading="lazy" /></span>
   return <span className={`cat-ico ${size}`} style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }} aria-hidden="true">{emoji}</span>

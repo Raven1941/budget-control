@@ -1,5 +1,6 @@
 import { round2, daysInMonth } from './money'
 import { isCredit } from './types'
+import { txParts } from './split'
 import type { Account, Budget, Category, Transaction } from './types'
 
 /*
@@ -9,6 +10,7 @@ import type { Account, Budget, Category, Transaction } from './types'
  *  - A transfer (e.g. a payment from chequing to a credit card) is never spending:
  *    it only moves money and reduces the debt.
  *  - Interest and fees are expenses in a category of kind "interest".
+ *  - A split expense (one bill, several categories) counts each part in its own category.
  */
 
 const cad = (t: Transaction) => round2(t.amount * (t.fx_rate || 1))
@@ -96,8 +98,9 @@ export function summarizeMonth(input: {
     if (t.direction === 'income') income += cad(t)
     if (t.direction === 'expense') {
       spent += cad(t)
-      const key = t.category_id ?? 'uncategorised'
-      spentByCat.set(key, (spentByCat.get(key) ?? 0) + cad(t))
+      const parts = txParts(t)
+      if (!parts.length) spentByCat.set('uncategorised', (spentByCat.get('uncategorised') ?? 0) + cad(t))
+      for (const p of parts) spentByCat.set(p.category_id, (spentByCat.get(p.category_id) ?? 0) + p.amount * (t.fx_rate || 1))
     }
   }
 
@@ -126,8 +129,8 @@ export function summarizeMonth(input: {
     const planned = plannedPayment(a, Math.max(startOfMonthBalance, balance))
     const remainingDue = round2(Math.max(0, planned - paidThisMonth))
     const interestThisMonth = round2(monthTx
-      .filter((t) => t.account_id === a.id && t.direction === 'expense' && catById.get(t.category_id ?? '')?.kind === 'interest')
-      .reduce((s, t) => s + t.amount, 0))
+      .filter((t) => t.account_id === a.id && t.direction === 'expense')
+      .reduce((s, t) => s + txParts(t).filter((p) => catById.get(p.category_id)?.kind === 'interest').reduce((x, p) => x + p.amount, 0), 0))
     let dueDate: string | null = null
     if (a.payment_day) {
       const d = Math.min(a.payment_day, daysInMonth(month))

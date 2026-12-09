@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useData } from '../lib/data'
+import { isSplit, txParts } from '../lib/split'
 import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney, daysInMonth } from '../lib/money'
 import { todayISO } from '../lib/demoStore'
@@ -163,7 +164,7 @@ export default function Dashboard() {
               <CatIcon category={x.direction === 'transfer' ? null : c} />
               <div className="grow">
                 <div className="strong ellipsis">{x.merchant || (x.to_account_id ? `→ ${accById.get(x.to_account_id)?.name ?? ''}` : catName(c, lang))}</div>
-                <div className="muted small">{new Date(x.txn_date + 'T12:00').toLocaleDateString(loc, { day: 'numeric', month: 'short' })} · {x.direction === 'transfer' ? t('debtPayment') : catName(c, lang)} <SourceBadge source={x.source} /></div>
+                <div className="muted small">{new Date(x.txn_date + 'T12:00').toLocaleDateString(loc, { day: 'numeric', month: 'short' })} · {x.direction === 'transfer' ? t('debtPayment') : isSplit(x) ? t('splitCats', { n: txParts(x).length }) : catName(c, lang)} <SourceBadge source={x.source} /></div>
               </div>
               <div className={`amt ${x.direction}`}>{x.direction === 'income' ? '+' : x.direction === 'expense' ? '−' : ''}{fmtMoney(x.amount, lang, x.currency)}</div>
             </Link>

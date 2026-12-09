@@ -7,6 +7,9 @@ import { todayISO } from '../lib/demoStore'
 import { accountFromLast4, categoryFromHint, findMatchingTransaction, normalizeScan, prepareFile } from '../lib/receipts'
 import type { Currency, ScanResult } from '../lib/types'
 import { Card, Field, Icon, ICONS } from '../components/ui'
+import { SplitEditor } from '../components/SplitEditor'
+import { finishSplit, parseAmount, rebalance, remaining, splitFields, splitFromItems, startSplit, type SplitState } from '../lib/split'
+import type { TxSplit } from '../lib/types'
 
 type Stage = 'pick' | 'upload' | 'read' | 'review' | 'saving'
 type Link_ = 'link' | 'new' | 'none'
@@ -30,6 +33,9 @@ export default function Scan() {
   const [linkMode, setLinkMode] = useState<Link_>('new')
   const [showItems, setShowItems] = useState(false)
   const [linkedIds, setLinkedIds] = useState<Set<string>>(new Set())
+  const [split, setSplit] = useState<SplitState | null>(null)
+  const [splitSuggested, setSplitSuggested] = useState(false)
+  const totalNum = parseAmount(form.total)
 
   const cats = categories.filter((c) => !c.archived && c.kind !== 'income')
   const active = accounts.filter((a) => !a.archived)
@@ -71,6 +77,10 @@ export default function Scan() {
       category: categoryFromHint(r.category_hint, cats) ?? '', account: acc, address: r.address ?? '', note: '',
     }
     setForm(next)
+    // the AI gives each item a category: offer a ready split when the bill covers several
+    const lines = splitFromItems(r.items, r.total, cats, next.category || null)
+    setSplit(lines ? { lines, auto: null } : null)
+    setSplitSuggested(!!lines)
     const m = findMatchingTransaction({ total: r.total, purchase_date: r.purchase_date, merchant: r.merchant }, transactions, linkedIds)
     setLinkMode(m ? 'link' : 'new')
   }
@@ -79,16 +89,23 @@ export default function Scan() {
     if (!path) return
     const total = Number(form.total.replace(',', '.'))
     if (linkMode === 'new' && !(total > 0)) return setErr(t('total') + ': ' + t('required'))
-    if (linkMode === 'new' && !form.category) return setErr(t('category') + ': ' + t('required'))
+    let parts: TxSplit[] | null = null
+    if (split && linkMode !== 'none') {
+      const r = finishSplit(total, split.lines)
+      if ('error' in r) return setErr(t(r.error, { x: fmtMoney(remaining(total, split.lines), lang, form.currency) }))
+      parts = r.parts
+    }
+    if (linkMode === 'new' && !parts && !form.category) return setErr(t('category') + ': ' + t('required'))
+    const cat = parts ? splitFields(parts) : null
     setErr(null); setStage('saving')
     try {
       let txId: string | null = null
       if (linkMode === 'link' && match) {
         txId = match.id
-        await store.updateTransaction(match.id, { status: 'confirmed', ...(form.category && !match.category_id ? { category_id: form.category } : {}), ...(match.merchant ? {} : { merchant: form.merchant || null }) })
+        await store.updateTransaction(match.id, { status: 'confirmed', ...(cat ?? (form.category && !match.category_id ? { category_id: form.category } : {})), ...(match.merchant ? {} : { merchant: form.merchant || null }) })
       } else if (linkMode === 'new') {
         txId = await store.addTransactionReturningId({
-          account_id: form.account, direction: 'expense', to_account_id: null, category_id: form.category, member_user_id: me?.user_id ?? null,
+          account_id: form.account, direction: 'expense', to_account_id: null, ...(cat ?? { category_id: form.category }), member_user_id: me?.user_id ?? null,
           txn_date: form.date, amount: total, currency: form.currency, fx_rate: DEFAULT_FX[form.currency] ?? 1, merchant: form.merchant || null,
           note: form.note || null, source: fileType === 'application/pdf' ? 'pdf' : 'receipt', status: 'confirmed',
         })
@@ -96,13 +113,14 @@ export default function Scan() {
       const id = await store.addReceipt({
         transaction_id: txId, file_path: path, file_type: fileType, doc_type: scan.doc_type, merchant: form.merchant || null, address: form.address || null,
         purchase_date: form.date || null, purchase_time: form.time || null, currency: form.currency, subtotal: scan.subtotal, tax: Number(form.tax.replace(',', '.')) || null,
-        total: total || null, payment_method: scan.payment_method, card_last4: scan.card_last4, items: scan.items, category_id: form.category || null,
+        total: total || null, payment_method: scan.payment_method, card_last4: scan.card_last4, items: scan.items, category_id: cat?.category_id ?? (form.category || null),
         language: scan.language, note: form.note || null,
       })
       await refresh()
       nav(`/receipts?id=${id}`, { replace: true })
     } catch (e) {
-      setErr(t('error', { e: (e as Error).message })); setStage('review')
+      const msg = (e as Error).message
+      setErr(msg === 'needs_migration_7' ? t('needsMigration7') : t('error', { e: msg })); setStage('review')
     }
   }
 
@@ -147,15 +165,28 @@ export default function Scan() {
               </div>
             </div>
             <div className="grid-2">
-              <Field label={t('total')}><input inputMode="decimal" value={form.total} onChange={set('total')} placeholder="0.00" style={{ fontWeight: 700 }} /></Field>
+              <Field label={t('total')}><input inputMode="decimal" value={form.total} onChange={(e) => { set('total')(e); if (split) setSplit(rebalance(parseAmount(e.target.value), split)) }} placeholder="0.00" style={{ fontWeight: 700 }} /></Field>
               <Field label={t('currency')}><select value={form.currency} onChange={set('currency')}>{['CAD', 'USD', 'UAH'].map((c) => <option key={c}>{c}</option>)}</select></Field>
               <Field label={t('date')}><input type="date" value={form.date} onChange={set('date')} /></Field>
               <Field label={t('time')}><input type="time" value={form.time} onChange={set('time')} /></Field>
               <Field label={t('tax')}><input inputMode="decimal" value={form.tax} onChange={set('tax')} placeholder="0.00" /></Field>
-              <Field label={t('category')}>
-                <select value={form.category} onChange={set('category')}><option value="">—</option>{cats.map((c) => <option key={c.id} value={c.id}>{catName(c, lang)}</option>)}</select>
-              </Field>
+              {!split && (
+                <Field label={t('category')}>
+                  <select value={form.category} onChange={set('category')}><option value="">—</option>{cats.map((c) => <option key={c.id} value={c.id}>{catName(c, lang)}</option>)}</select>
+                </Field>
+              )}
             </div>
+            {split ? (
+              <>
+                {splitSuggested && <p className="note">{t('splitFromItems')}</p>}
+                <SplitEditor total={totalNum} currency={form.currency} state={split} onChange={setSplit} categories={cats}
+                  onCancel={() => { setForm({ ...form, category: split.lines.find((l) => l.category_id)?.category_id ?? form.category }); setSplit(null); setSplitSuggested(false) }} />
+              </>
+            ) : (
+              <button type="button" className="btn sm split-btn" onClick={() => setSplit(startSplit(totalNum, form.category))}>
+                <Icon d={ICONS.split} size={16} />{t('splitBill')}
+              </button>
+            )}
             <Field label={t('address')}><input value={form.address} onChange={set('address')} /></Field>
             {(scan.payment_method || scan.card_last4) && <div className="muted small">{t('payment')}: {scan.payment_method ?? ''}{scan.card_last4 ? ` ••${scan.card_last4}` : ''}</div>}
             {scan.items.length > 0 && (

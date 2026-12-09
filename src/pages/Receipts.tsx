@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { isSplit, txParts } from '../lib/split'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney } from '../lib/money'
@@ -85,7 +86,8 @@ function ReceiptDetail({ r, canEdit, category, txn, onClose, onDeleted }: {
   r: Receipt; canEdit: boolean; category: import('../lib/types').Category | null; txn: import('../lib/types').Transaction | null
   onClose: () => void; onDeleted: () => Promise<void>
 }) {
-  const { store } = useData()
+  const { store, categories } = useData()
+  const cats = new Map(categories.map((c) => [c.id, c]))
   const { t, lang } = useI18n()
   const [url, setUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -118,7 +120,9 @@ function ReceiptDetail({ r, canEdit, category, txn, onClose, onDeleted }: {
         ? <a className="btn" href={url} target="_blank" rel="noreferrer">📄 {t('openOriginal')}</a>
         : <a href={url} target="_blank" rel="noreferrer" className="receipt-img"><img src={url} alt={r.merchant ?? ''} /></a>)}
       <Card>
-        {row(t('category'), category ? catName(category, lang) : null)}
+        {txn && isSplit(txn)
+          ? row(t('category'), txParts(txn).map((p) => `${catName(cats.get(p.category_id), lang)} ${fmtMoney(p.amount, lang, txn.currency)}`).join(' · '))
+          : row(t('category'), category ? catName(category, lang) : null)}
         {row(t('subtotal'), r.subtotal != null ? fmtMoney(r.subtotal, lang, r.currency) : null)}
         {row(t('tax'), r.tax != null ? fmtMoney(r.tax, lang, r.currency) : null)}
         {row(t('payment'), [r.payment_method, r.card_last4 ? `•••• ${r.card_last4}` : null].filter(Boolean).join(' ') || null)}

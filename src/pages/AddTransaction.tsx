@@ -8,6 +8,9 @@ import { isCredit } from '../lib/types'
 import type { Currency, Direction, NewTransaction } from '../lib/types'
 import { DEFAULT_FX } from '../lib/money'
 import { CatIcon, Field, Icon, ICONS } from '../components/ui'
+import { SplitEditor } from '../components/SplitEditor'
+import { finishSplit, isSplit, parseAmount, rebalance, remaining, splitFields, startSplit, type SplitState } from '../lib/split'
+import { fmtMoney } from '../lib/money'
 
 
 export default function AddTransaction() {
@@ -29,6 +32,8 @@ export default function AddTransaction() {
   const [toAccountId, setToAccountId] = useState(editing?.to_account_id ?? params.get('to') ?? creditAccts[0]?.id ?? '')
   const [fx, setFx] = useState(editing ? String(editing.fx_rate) : '1')
   const [remember, setRemember] = useState(false)
+  const [split, setSplit] = useState<SplitState | null>(editing && isSplit(editing)
+    ? { lines: editing.splits!.map((p) => ({ category_id: p.category_id, amount: p.amount.toFixed(2) })), auto: null } : null)
   const [err, setErr] = useState<string | null>(null)
 
   const account = accounts.find((a) => a.id === accountId)
@@ -46,23 +51,37 @@ export default function AddTransaction() {
 
   const fromList = direction === 'transfer' ? cashAccts : direction === 'income' ? cashAccts : active
 
+  const total = parseAmount(amount)
+  const splitting = direction === 'expense' && split != null
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const amt = Number(amount.replace(',', '.'))
+    const amt = total
     if (!(amt > 0)) return setErr(t('amount') + ': ' + t('required'))
-    if (direction !== 'transfer' && !categoryId) return setErr(t('category') + ': ' + t('required'))
+    let cat: { category_id: string | null; splits?: NewTransaction['splits'] } = { category_id: direction === 'transfer' ? null : categoryId }
+    if (splitting) {
+      const r = finishSplit(amt, split.lines)
+      if ('error' in r) return setErr(t(r.error, { x: fmtMoney(remaining(amt, split.lines), lang, currency) }))
+      cat = splitFields(r.parts)
+    } else if (direction !== 'transfer' && !categoryId) return setErr(t('category') + ': ' + t('required'))
+    // only send `splits` when there is one now or there was one before (to clear it)
+    if (!cat.splits && !(editing && isSplit(editing))) delete cat.splits
+    else cat.splits = cat.splits ?? null
     const tx: NewTransaction = {
       account_id: accountId, direction, to_account_id: direction === 'transfer' ? toAccountId : null,
-      category_id: direction === 'transfer' ? null : categoryId, member_user_id: editing?.member_user_id ?? me?.user_id ?? null,
+      ...cat, member_user_id: editing?.member_user_id ?? me?.user_id ?? null,
       txn_date: date, amount: amt, currency, fx_rate: Number(fx) || 1, merchant: merchant || null, note: null,
       source: editing?.source ?? 'manual', status: 'confirmed',
     }
     try {
       if (editing) await store.updateTransaction(editing.id, tx); else await store.addTransaction(tx)
-      if (remember && merchant && categoryId) await store.addRule({ pattern: merchant.toLowerCase().trim(), category_id: categoryId })
+      if (remember && !splitting && merchant && categoryId) await store.addRule({ pattern: merchant.toLowerCase().trim(), category_id: categoryId })
       await refresh()
       nav(-1)
-    } catch (e2) { setErr(t('error', { e: (e2 as Error).message })) }
+    } catch (e2) {
+      const msg = (e2 as Error).message
+      setErr(msg === 'needs_migration_7' ? t('needsMigration7') : t('error', { e: msg }))
+    }
   }
 
   const tabs: [Direction, string][] = [['expense', t('expense')], ['income', t('incomeF')], ['transfer', t('debtPayment')]]
@@ -77,17 +96,21 @@ export default function AddTransaction() {
       <div className="segmented" role="tablist">
         {tabs.map(([d, label]) => (
           <button key={d} type="button" role="tab" aria-selected={direction === d} className={direction === d ? 'on' : ''}
-            onClick={() => { setDirection(d); setCategoryId(''); if (d !== 'expense' && account && isCredit(account.kind)) setAccountId(cashAccts[0]?.id ?? '') }}>{label}</button>
+            onClick={() => { setDirection(d); setCategoryId(''); setSplit(null); if (d !== 'expense' && account && isCredit(account.kind)) setAccountId(cashAccts[0]?.id ?? '') }}>{label}</button>
         ))}
       </div>
       <label className="amount-input">
         <span className="muted small">{t('amount')} ({currency})</span>
-        <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+        <input inputMode="decimal" autoFocus value={amount} onChange={(e) => { setAmount(e.target.value); if (split) setSplit(rebalance(parseAmount(e.target.value), split)) }} placeholder="0.00" />
       </label>
       {direction !== 'transfer' && (
         <Field label={t('merchant')}><input value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Sobeys" /></Field>
       )}
-      {direction !== 'transfer' && (
+      {splitting && (
+        <SplitEditor total={total} currency={currency} state={split} onChange={setSplit} categories={cats}
+          onCancel={() => { setCategoryId(split.lines.find((l) => l.category_id)?.category_id ?? categoryId); setSplit(null) }} />
+      )}
+      {direction !== 'transfer' && !splitting && (
         <div className="field">
           <span>{t('category')}</span>
           <div className="cat-grid" role="radiogroup" aria-label={t('category')}>
@@ -98,6 +121,11 @@ export default function AddTransaction() {
             ))}
             <Link to="/categories" className="cat-tile add"><span className="cat-ico sm"><Icon d={ICONS.plus} size={18} /></span><span>{t('newCategory')}</span></Link>
           </div>
+          {direction === 'expense' && (
+            <button type="button" className="btn sm split-btn" onClick={() => setSplit(startSplit(total, categoryId))}>
+              <Icon d={ICONS.split} size={16} />{t('splitBill')}
+            </button>
+          )}
         </div>
       )}
       <Field label={t('date')}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
@@ -117,7 +145,7 @@ export default function AddTransaction() {
         <Field label={`${t('fxRate')} (1 ${currency} = ? CAD)`}><input inputMode="decimal" value={fx} onChange={(e) => setFx(e.target.value)} /></Field>
       )}
       {direction === 'expense' && account && isCredit(account.kind) && <p className="note">{t('creditRule')}</p>}
-      {direction !== 'transfer' && merchant && categoryId && (
+      {direction !== 'transfer' && !splitting && merchant && categoryId && (
         <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('alwaysCategory', { m: merchant })}</label>
       )}
       {err && <p className="error" role="alert">{err}</p>}

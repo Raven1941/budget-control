@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { DataStore } from './store'
 import { normalizeScan } from './receipts'
+import { normSplits } from './split'
 import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
 
 // The project URL and the publishable (anon) key are public by design: they ship to every browser,
@@ -28,7 +29,18 @@ function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
   return r.data as T
 }
 
-/** Supabase-backed store for the signed-in user's (first) household. */
+/** Transaction row to write: `splits` is only sent when the caller set it, so plain expenses still save before migration 0007. */
+function txRow<T extends { splits?: unknown }>(t: T): T {
+  const r = { ...t }
+  if (r.splits === undefined) delete r.splits
+  return r
+}
+/** Like ok(), but a missing `splits` column means migration 0007 has not been run. */
+function txOk<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error && /splits/i.test(r.error.message) && MISSING.test(r.error.message)) throw new Error('needs_migration_7')
+  return ok(r)
+}
+
 /** Join a family from an invite (no sign-in yet): creates the account with this password and sends the join request.
  *  Throws Error('invite' | 'email' | 'account_exists' | 'password' | 'needs_migration_6' | 'not_deployed' | ...). */
 export async function joinWithInvite(p: { code: string; email: string; password: string; name: string; lang: string }): Promise<void> {
@@ -60,7 +72,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     opening_balance: Number(a.opening_balance), credit_limit: num(a.credit_limit), interest_rate: num(a.interest_rate),
     min_payment: num(a.min_payment), installment_amount: num(a.installment_amount),
   })
-  const normTx = (t: Record<string, unknown>): Transaction => ({ ...(t as unknown as Transaction), amount: Number(t.amount), fx_rate: Number(t.fx_rate) })
+  const normTx = (t: Record<string, unknown>): Transaction => ({ ...(t as unknown as Transaction), amount: Number(t.amount), fx_rate: Number(t.fx_rate), splits: normSplits(t.splits) })
 
   return {
     mode: 'supabase',
@@ -101,8 +113,8 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     budgets: async () => (ok(await sb.from('budgets').select('*').eq('household_id', await householdId())) as Budget[]).map((b) => ({ ...b, amount: Number(b.amount) })),
     setBudget: async (b) => { ok(await sb.from('budgets').upsert({ household_id: await householdId(), category_id: b.category_id, month: b.month, amount: b.amount }, { onConflict: 'category_id,month' })) },
     transactions: async () => (ok(await sb.from('transactions').select('*').eq('household_id', await householdId()).order('txn_date', { ascending: false }).limit(5000)) as Record<string, unknown>[]).map(normTx),
-    addTransaction: async (t) => { ok(await sb.from('transactions').insert({ ...t, household_id: await householdId() })) },
-    updateTransaction: async (id, p) => { ok(await sb.from('transactions').update(p).eq('id', id)) },
+    addTransaction: async (t) => { txOk(await sb.from('transactions').insert({ ...txRow(t), household_id: await householdId() })) },
+    updateTransaction: async (id, p) => { txOk(await sb.from('transactions').update(txRow(p)).eq('id', id)) },
     deleteTransaction: async (id) => { ok(await sb.from('transactions').delete().eq('id', id)) },
     rules: async () => ok(await sb.from('category_rules').select('pattern,category_id').eq('household_id', await householdId())) as { pattern: string; category_id: string }[],
     addRule: async (r) => { ok(await sb.from('category_rules').upsert({ ...r, household_id: await householdId() }, { onConflict: 'household_id,pattern' })) },
@@ -159,7 +171,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
       ok(await sb.from('receipts').delete().eq('id', x.id))
       await sb.storage.from('receipts').remove([x.file_path])
     },
-    addTransactionReturningId: async (t) => (ok(await sb.from('transactions').insert({ ...t, household_id: await householdId() }).select('id').single()) as { id: string }).id,
+    addTransactionReturningId: async (t) => (txOk(await sb.from('transactions').insert({ ...txRow(t), household_id: await householdId() }).select('id').single()) as { id: string }).id,
     scanReceipt: async (path, categories) => {
       // 'scan-receipt' is the documented name; 'hyper-function' is the name the dashboard gave it on first deploy.
       let code = 'not_deployed'
