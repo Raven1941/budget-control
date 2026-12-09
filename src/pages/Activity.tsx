@@ -7,6 +7,7 @@ import { isCredit } from '../lib/types'
 import type { Transaction } from '../lib/types'
 import { Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { transactionsCsv, downloadText } from '../lib/csv'
+import { isSplit, txParts } from '../lib/split'
 
 type Filter = 'all' | 'review' | 'credit' | 'income'
 
@@ -34,8 +35,8 @@ export default function Activity() {
         || (filter === 'credit' && isCredit(accById.get(x.account_id)?.kind ?? 'cash') && x.direction === 'expense')
         || (filter === 'income' && x.direction === 'income'))
       .filter((x) => !needle || (x.merchant ?? '').toLowerCase().includes(needle) || (x.note ?? '').toLowerCase().includes(needle) || String(x.amount).includes(needle)
-        || catName(catById.get(x.category_id ?? ''), lang).toLowerCase().includes(needle))
-      .filter((x) => (!catF || x.category_id === catF) && (!accF || x.account_id === accF || x.to_account_id === accF) && (!memF || x.member_user_id === memF))
+        || txParts(x).some((p) => catName(catById.get(p.category_id), lang).toLowerCase().includes(needle)))
+      .filter((x) => (!catF || txParts(x).some((p) => p.category_id === catF)) && (!accF || x.account_id === accF || x.to_account_id === accF) && (!memF || x.member_user_id === memF))
       .filter((x) => !monthOnly || x.txn_date.slice(0, 7) === month.slice(0, 7))
       .sort((a, b) => (a.txn_date < b.txn_date ? 1 : a.txn_date > b.txn_date ? -1 : 0))
   }, [transactions, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
@@ -108,8 +109,17 @@ export default function Activity() {
                   <div className="grow">
                     <div className="strong ellipsis">{x.merchant || (to ? `→ ${to.name}` : catName(catById.get(x.category_id ?? ''), lang))}</div>
                     <div className="muted small">
-                      {x.direction === 'transfer' ? t('debtPayment') : catName(catById.get(x.category_id ?? ''), lang)} · {acc?.name}{acc?.last4 ? ` ••${acc.last4}` : ''} · {memberName(x.member_user_id)} <SourceBadge source={x.source} />
+                      {x.direction === 'transfer' ? t('debtPayment') : isSplit(x) ? t('splitCats', { n: txParts(x).length }) : catName(catById.get(x.category_id ?? ''), lang)} · {acc?.name}{acc?.last4 ? ` ••${acc.last4}` : ''} · {memberName(x.member_user_id)} <SourceBadge source={x.source} />
                     </div>
+                    {isSplit(x) && (
+                      <div className="split-chips">
+                        {txParts(x).map((p) => (
+                          <span key={p.category_id} className={`split-chip ${catF === p.category_id ? 'chip-on' : ''}`} title={catName(catById.get(p.category_id), lang)}>
+                            <CatIcon category={catById.get(p.category_id)} size="xs" /><span className="sr-only">{catName(catById.get(p.category_id), lang)}</span>{fmtMoney(p.amount, lang, x.currency)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {x.status === 'review' && canEdit && (
                       <div className="row-actions">
                         <button type="button" className="btn primary sm" onClick={() => confirm(x)}>{t('confirm')}</button>

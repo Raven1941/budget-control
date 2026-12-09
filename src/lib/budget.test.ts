@@ -97,3 +97,18 @@ describe('suggestCategory', () => {
     expect(suggestCategory('Sobeys', rules)).toBeNull()
   })
 })
+
+describe('split expenses', () => {
+  it('counts each part in its own category; totals and balance use the full bill', () => {
+    const txns = [
+      tx({ account_id: 'visa', direction: 'expense', amount: 95, txn_date: '2026-12-06', category_id: 'groc',
+        splits: [{ category_id: 'groc', amount: 60 }, { category_id: 'home', amount: 30 }, { category_id: 'int', amount: 5 }] }),
+    ]
+    const s = summarizeMonth({ month: '2026-12-01', today: '2026-12-20', accounts: [visa], categories: cats, budgets: [], transactions: txns })
+    expect(s.spent).toBe(95)
+    expect(s.categories.find((l) => l.category.id === 'groc')?.spent).toBe(60)
+    expect(s.categories.find((l) => l.category.id === 'home')?.spent).toBe(30)
+    expect(s.credit[0].interestThisMonth).toBe(5)
+    expect(s.credit[0].balance).toBe(95)
+  })
+})

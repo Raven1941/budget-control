@@ -7,7 +7,7 @@ describe('normalizeScan', () => {
     const r = normalizeScan({ doc_type: 'nonsense', merchant: '  Sobeys ', purchase_date: '2026-13-45', purchase_time: '9:05', currency: 'cad',
       total: '18,53', tax: -2.17, card_last4: '**** 1234', items: [{ name: 'Milk', total: 6.49 }, { name: '' }, 'junk'] })
     expect(r).toMatchObject({ doc_type: 'receipt', merchant: 'Sobeys', purchase_date: null, purchase_time: '09:05', currency: 'CAD', total: 18.53, tax: 2.17, card_last4: '1234' })
-    expect(r.items).toEqual([{ name: 'Milk', quantity: null, unit_price: null, total: 6.49 }])
+    expect(r.items).toEqual([{ name: 'Milk', quantity: null, unit_price: null, total: 6.49, category: null }])
     expect(normalizeScan(null).items).toEqual([])
   })
 })

@@ -308,3 +308,34 @@ button, input, select { font: inherit; color: inherit; }
 .cat-tile.add { border-style: dashed; color: var(--teal-ink); text-decoration: none; }
 .cat-tile.add .cat-ico { background: var(--teal-soft); }
 .receipt-row:disabled { cursor: default; opacity: 1; }
+
+/* ---- split expenses ---- */
+.split-btn { align-self: flex-start; }
+.split-box { display: flex; flex-direction: column; gap: 10px; background: var(--card-2); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.split-title { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+.split-title svg { color: var(--teal-ink); }
+.split-bar { display: flex; height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; gap: 2px; }
+.split-bar span { display: block; height: 100%; transition: width .2s; }
+.split-status { font-size: 14px; font-weight: 700; }
+.split-status.done { color: var(--green); }
+.split-status.left { color: var(--amber); }
+.split-status.over { color: var(--orange); }
+.split-line { display: grid; grid-template-columns: 34px minmax(0, 1fr) 100px 28px; gap: 8px; align-items: center; }
+.split-line select, .split-amt input { min-height: 44px; padding: 0 10px; border: 1px solid var(--input-line); border-radius: 12px; background: var(--input); font-size: 16px; color: var(--ink); width: 100%; }
+.split-line select:focus, .split-amt input:focus { outline: none; border-color: var(--teal-bright); box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal-bright) 18%, transparent); }
+.split-amt { position: relative; }
+.split-amt input { text-align: right; font-weight: 700; }
+.split-amt input.auto { color: var(--teal-ink); background: var(--teal-soft); border-style: dashed; padding-top: 10px; }
+.split-auto { position: absolute; left: 8px; top: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--teal-ink); pointer-events: none; }
+.split-x { width: 28px; height: 32px; border-radius: 10px; border: 0; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.split-x:disabled { opacity: .3; cursor: default; }
+.split-rest { grid-column: 2 / 4; justify-self: end; margin-top: -4px; font-size: 12px; }
+.split-add { align-self: flex-start; }
+.split-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.split-chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 999px; background: var(--soft); font-size: 12px; color: var(--ink-2); font-weight: 600; }
+.split-chip i { font-style: normal; }
+.badge.split-badge { background: var(--teal-soft); color: var(--teal-ink); }
+.cat-ico.xs { width: 20px; height: 20px; border-radius: 7px; font-size: 11px; }
+.split-chip.chip-on { background: var(--teal-soft); color: var(--teal-ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.card .split-box { padding: 0; border: 0; background: transparent; }

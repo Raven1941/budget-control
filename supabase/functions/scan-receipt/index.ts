@@ -42,8 +42,11 @@ const SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { name: { type: 'string' }, quantity: num, unit_price: num, total: num },
-        required: ['name', 'quantity', 'unit_price', 'total'],
+        properties: {
+          name: { type: 'string' }, quantity: num, unit_price: num, total: num,
+          category: { ...str, description: 'Category of this item from the list given, exactly as written' },
+        },
+        required: ['name', 'quantity', 'unit_price', 'total', 'category'],
       },
     },
     category_hint: { ...str, description: 'Best matching category from the list given, exactly as written, or null' },
@@ -127,7 +130,9 @@ Deno.serve(async (req) => {
 Fill every field of the JSON schema from what is printed. Use null when something is not printed or unreadable; never invent values.
 Amounts are plain numbers (12.34), positive. Dates as YYYY-MM-DD; Canadian receipts often print MM/DD/YY.
 items: each purchased line (skip totals, taxes, payments, change, savings lines), at most 60.
-category_hint must be one of: ${cats || 'Groceries, Household, Eating out, Transport and fuel, Health and pharmacy, Utilities, Other'}.`
+Allowed categories: ${cats || 'Groceries, Household, Eating out, Transport and fuel, Health and pharmacy, Utilities, Other'}.
+category_hint is the category of most of the bill; each item's category is the one that fits that item (e.g. food -> Groceries, soap -> Household), both from the allowed list.
+items total is the line amount after any discount on that line.`
 
   // Try the chosen model first, then lighter free-tier models if it is busy, missing or over quota.
   const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])]

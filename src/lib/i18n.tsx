@@ -61,6 +61,11 @@ const en = {
   noReceipts: 'No receipts yet. Tap Scan to add the first one.', searchReceipts: 'Store, item, amount or date', errNoKey: 'AI reading is not set up yet (Gemini key missing). Fill in the fields by hand.',
   errQuota: 'The free AI limit is reached for now. Try again in a minute, or fill in by hand.', errScan: 'Could not read this receipt. Fill in the fields by hand.', errBadKey: 'Google rejected the Gemini key. Check GEMINI_API_KEY in Supabase secrets (it starts with AIza).', errNotDeployed: 'The scan-receipt function is not deployed in Supabase yet. Fill in by hand.',
   needsMigration4: 'Receipts need a one-time database update: run supabase/migrations/0004_receipts.sql in Supabase SQL Editor.', confirmDelete: 'Delete this receipt?', invoice: 'Invoice', retry: 'Try again',
+  split: 'Split', splitBill: 'Split into categories', splitHint: 'One bill, several categories. Give each part its own category and amount.', addPart: 'Add category',
+  leftToAssign: '{x} left to assign', overAssigned: '{x} more than the total', allAssigned: 'All {x} assigned', putRest: 'Put the rest here', removePart: 'Remove', rest: 'rest',
+  unsplit: 'One category', splitCats: 'Split · {n} categories', splitFromItems: '✨ Split suggested from the receipt items. Check the amounts.',
+  split_category: 'Choose a category for every part.', split_amount: 'Every part needs an amount above zero.', split_sum: 'The parts must add up to the total ({x} left).', enterTotalFirst: 'Enter the total first',
+  needsMigration7: 'Split expenses need a one-time database update: run supabase/migrations/0007_transaction_splits.sql in Supabase SQL Editor.',
 }
 type Dict = typeof en
 const ru: Dict = {
@@ -123,6 +128,11 @@ const ru: Dict = {
   noReceipts: 'Чеков пока нет. Нажмите «Скан», чтобы добавить первый.', searchReceipts: 'Магазин, товар, сумма или дата', errNoKey: 'Чтение ИИ ещё не настроено (нет ключа Gemini). Заполните поля вручную.',
   errQuota: 'Бесплатный лимит ИИ пока исчерпан. Попробуйте через минуту или заполните вручную.', errScan: 'Не удалось прочитать чек. Заполните поля вручную.', errBadKey: 'Google не принял ключ Gemini. Проверьте GEMINI_API_KEY в секретах Supabase (начинается с AIza).', errNotDeployed: 'Функция scan-receipt ещё не установлена в Supabase. Заполните вручную.',
   needsMigration4: 'Для чеков нужно один раз обновить базу: выполните supabase/migrations/0004_receipts.sql в Supabase SQL Editor.', confirmDelete: 'Удалить этот чек?', invoice: 'Счёт', retry: 'Повторить',
+  split: 'Разделить', splitBill: 'Разделить по категориям', splitHint: 'Один чек, несколько категорий. Укажите для каждой части категорию и сумму.', addPart: 'Добавить категорию',
+  leftToAssign: 'Осталось распределить {x}', overAssigned: 'На {x} больше суммы', allAssigned: 'Распределено всё: {x}', putRest: 'Сюда остаток', removePart: 'Убрать', rest: 'остаток',
+  unsplit: 'Одна категория', splitCats: 'Разделено · категорий: {n}', splitFromItems: '✨ Разделение предложено по товарам из чека. Проверьте суммы.',
+  split_category: 'Выберите категорию для каждой части.', split_amount: 'У каждой части сумма должна быть больше нуля.', split_sum: 'Части должны в сумме дать итог (осталось {x}).', enterTotalFirst: 'Сначала введите сумму',
+  needsMigration7: 'Для разделения расходов нужно один раз обновить базу: выполните supabase/migrations/0007_transaction_splits.sql в Supabase SQL Editor.',
 }
 export type TKey = keyof Dict
 const dicts: Record<Lang, Dict> = { en, ru }

@@ -17,7 +17,7 @@ export function normalizeScan(raw: unknown): ScanResult {
   const items: ReceiptItem[] = Array.isArray(r.items)
     ? r.items.slice(0, 100).map((i) => {
         const o = (i && typeof i === 'object' ? i : {}) as Record<string, unknown>
-        return { name: s(o.name, 80) ?? '', quantity: n(o.quantity), unit_price: n(o.unit_price), total: n(o.total) }
+        return { name: s(o.name, 80) ?? '', quantity: n(o.quantity), unit_price: n(o.unit_price), total: n(o.total), category: s(o.category, 60) }
       }).filter((i) => i.name)
     : []
   return {
