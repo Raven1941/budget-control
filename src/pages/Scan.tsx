@@ -85,8 +85,10 @@ export default function Scan() {
     setLinkMode(m ? 'link' : 'new')
   }
 
+  const ids = useRef({ path: '', tx: '', receipt: '' })
+
   async function save() {
-    if (!path) return
+    if (!path || stage === 'saving') return
     const total = Number(form.total.replace(',', '.'))
     if (linkMode === 'new' && !(total > 0)) return setErr(t('total') + ': ' + t('required'))
     let parts: TxSplit[] | null = null
@@ -98,6 +100,8 @@ export default function Scan() {
     if (linkMode === 'new' && !parts && !form.category) return setErr(t('category') + ': ' + t('required'))
     const cat = parts ? splitFields(parts) : null
     setErr(null); setStage('saving')
+    // Same ids for every try of this receipt: a retry after an error can never save it twice.
+    if (ids.current.path !== path) ids.current = { path, tx: crypto.randomUUID(), receipt: crypto.randomUUID() }
     try {
       let txId: string | null = null
       if (linkMode === 'link' && match) {
@@ -105,12 +109,14 @@ export default function Scan() {
         await store.updateTransaction(match.id, { status: 'confirmed', ...(cat ?? (form.category && !match.category_id ? { category_id: form.category } : {})), ...(match.merchant ? {} : { merchant: form.merchant || null }) })
       } else if (linkMode === 'new') {
         txId = await store.addTransactionReturningId({
+          id: ids.current.tx,
           account_id: form.account, direction: 'expense', to_account_id: null, ...(cat ?? { category_id: form.category }), member_user_id: me?.user_id ?? null,
           txn_date: form.date, amount: total, currency: form.currency, fx_rate: DEFAULT_FX[form.currency] ?? 1, merchant: form.merchant || null,
           note: form.note || null, source: fileType === 'application/pdf' ? 'pdf' : 'receipt', status: 'confirmed',
         })
       }
       const id = await store.addReceipt({
+        id: ids.current.receipt,
         transaction_id: txId, file_path: path, file_type: fileType, doc_type: scan.doc_type, merchant: form.merchant || null, address: form.address || null,
         purchase_date: form.date || null, purchase_time: form.time || null, currency: form.currency, subtotal: scan.subtotal, tax: Number(form.tax.replace(',', '.')) || null,
         total: total || null, payment_method: scan.payment_method, card_last4: scan.card_last4, items: scan.items, category_id: cat?.category_id ?? (form.category || null),

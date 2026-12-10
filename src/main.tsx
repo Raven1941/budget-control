@@ -11,3 +11,8 @@ if (location.hash.startsWith('#/join') && join) { localStorage.setItem('joinCode
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme())
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
+
+// Keep the app on the phone so it opens with no internet (see pwa/sw-template.js).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {}) })
+}

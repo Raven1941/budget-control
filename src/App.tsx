@@ -17,6 +17,9 @@ import Scan from './pages/Scan'
 import Receipts from './pages/Receipts'
 import Categories from './pages/Categories'
 import { Login, Onboarding } from './pages/Login'
+import { makeOfflineStore } from './lib/offline'
+import { indexedKV } from './lib/kv'
+import { SyncBanner } from './components/SyncBanner'
 
 function Shell() {
   const { t } = useI18n()
@@ -35,6 +38,7 @@ function Shell() {
         <Link to="/add" className="btn primary">+ {t('newTransaction')}</Link>
       </nav>
       <main className="content">
+        <SyncBanner />
         {error && <p className="error" role="alert">{t('error', { e: error })}</p>}
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -58,14 +62,36 @@ function Shell() {
   )
 }
 
+/** The sign-in Supabase keeps in this browser (used only when offline). */
+function savedSession(): Session | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        const s = JSON.parse(localStorage.getItem(k) ?? 'null') as Session | null
+        if (s?.user?.id) return s
+      }
+    }
+  } catch { /* ignore */ }
+  return null
+}
+
 function Root() {
   const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null)
-  const sbStore = useMemo(() => (supabase ? makeSupabaseStore(supabase) : null), [session?.user.id])
+  const userId = session?.user.id
+  const sbStore = useMemo(() => (supabase && userId
+    ? makeOfflineStore(makeSupabaseStore(supabase), { kv: indexedKV(), userId, beforeSync: () => supabase!.auth.getSession() })
+    : null), [userId])
   useEffect(() => {
     if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
+    // Offline with an expired sign-in token, Supabase reports no session. Keep the saved one so the app opens
+    // with the data on this phone; the token is refreshed by itself once the phone is online again.
+    const keep = (s: Session | null) => s ?? (navigator.onLine ? null : savedSession())
+    supabase.auth.getSession().then(({ data }) => setSession(keep(data.session))).catch(() => setSession(savedSession()))
+    const { data } = supabase.auth.onAuthStateChange((e, s) => setSession(e === 'SIGNED_OUT' ? null : keep(s)))
+    const back = () => { void supabase!.auth.getSession().then(({ data: d }) => { if (d.session) setSession(d.session) }) }
+    window.addEventListener('online', back)
+    return () => { data.subscription.unsubscribe(); window.removeEventListener('online', back) }
   }, [])
   if (!supabase) return <DataProvider store={demoStore}><Shell /></DataProvider>
   if (session === undefined) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>

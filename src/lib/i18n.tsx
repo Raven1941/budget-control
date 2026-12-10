@@ -65,6 +65,8 @@ const en = {
   leftToAssign: '{x} left to assign', overAssigned: '{x} more than the total', allAssigned: 'All {x} assigned', putRest: 'Put the rest here', removePart: 'Remove', rest: 'rest',
   unsplit: 'One category', splitCats: 'Split · {n} categories', splitFromItems: '✨ Split suggested from the receipt items. Check the amounts.',
   split_category: 'Choose a category for every part.', split_amount: 'Every part needs an amount above zero.', split_sum: 'The parts must add up to the total ({x} left).', enterTotalFirst: 'Enter the total first',
+  saving: 'Saving…', offlineNow: 'Offline. You can keep adding entries: they are saved on this phone.', pendingSync: '{n} change(s) waiting to sync',
+  syncingNow: 'Syncing {n} change(s)…', syncNow: 'Sync now', syncFailed: 'Not saved on the server: {e}', dismiss: 'Dismiss', lastSynced: 'Data from {x}',
   needsMigration7: 'Split expenses need a one-time database update: run supabase/migrations/0007_transaction_splits.sql in Supabase SQL Editor.',
 }
 type Dict = typeof en
@@ -132,6 +134,8 @@ const ru: Dict = {
   leftToAssign: 'Осталось распределить {x}', overAssigned: 'На {x} больше суммы', allAssigned: 'Распределено всё: {x}', putRest: 'Сюда остаток', removePart: 'Убрать', rest: 'остаток',
   unsplit: 'Одна категория', splitCats: 'Разделено · категорий: {n}', splitFromItems: '✨ Разделение предложено по товарам из чека. Проверьте суммы.',
   split_category: 'Выберите категорию для каждой части.', split_amount: 'У каждой части сумма должна быть больше нуля.', split_sum: 'Части должны в сумме дать итог (осталось {x}).', enterTotalFirst: 'Сначала введите сумму',
+  saving: 'Сохранение…', offlineNow: 'Нет интернета. Можно продолжать вносить записи: они сохраняются на телефоне.', pendingSync: 'Ждут отправки: {n}',
+  syncingNow: 'Отправка изменений: {n}…', syncNow: 'Отправить', syncFailed: 'Не сохранено на сервере: {e}', dismiss: 'Скрыть', lastSynced: 'Данные от {x}',
   needsMigration7: 'Для разделения расходов нужно один раз обновить базу: выполните supabase/migrations/0007_transaction_splits.sql в Supabase SQL Editor.',
 }
 export type TKey = keyof Dict

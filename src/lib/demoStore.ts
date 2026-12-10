@@ -105,14 +105,14 @@ export const demoStore: DataStore = {
   members: async () => load().members,
   me: async () => load().members[0],
   accounts: async () => load().accounts,
-  addAccount: (a) => mut((db) => { db.accounts.push({ ...a, id: uid(), archived: false }) }),
+  addAccount: (a) => mut((db) => { db.accounts.push({ ...a, id: a.id ?? uid(), archived: false }) }),
   deleteAccount: async (id) => {
     if (load().transactions.some((x) => x.account_id === id || x.to_account_id === id)) throw new Error('has_transactions')
     await mut((db) => { db.accounts = db.accounts.filter((a) => a.id !== id); db.recurring = (db.recurring ?? []).filter((r) => r.account_id !== id && r.to_account_id !== id) })
   },
   updateAccount: (id, p) => mut((db) => { db.accounts = db.accounts.map((a) => (a.id === id ? { ...a, ...p } : a)) }),
   categories: async () => load().categories.map((c) => ({ ...c, image_url: c.image_path ? demoFiles.get(c.image_path) ?? localStorage.getItem('demo-file-' + c.image_path) : null })),
-  addCategory: async (c) => { const id = uid(); await mut((db) => { db.categories.push({ ...c, id }) }); return id },
+  addCategory: async (c) => { const id = c.id ?? uid(); await mut((db) => { db.categories.push({ ...c, id }) }); return id },
   updateCategory: async (id, p) => { await mut((db) => { db.categories = db.categories.map((c) => (c.id === id ? { ...c, ...p } : c)) }) },
   uploadCategoryImage: async (file) => {
     const url = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(file) })
@@ -126,14 +126,14 @@ export const demoStore: DataStore = {
     if (i >= 0) db.budgets[i] = { ...db.budgets[i], amount: b.amount }; else db.budgets.push({ ...b, id: uid() })
   }),
   transactions: async () => load().transactions,
-  addTransaction: (t) => mut((db) => { db.transactions.push({ ...t, id: uid() }) }),
+  addTransaction: (t) => mut((db) => { const id = t.id ?? uid(); if (!db.transactions.some((x) => x.id === id)) db.transactions.push({ ...t, id }) }),
   updateTransaction: (id, p) => mut((db) => { db.transactions = db.transactions.map((t) => (t.id === id ? { ...t, ...p } : t)) }),
   deleteTransaction: (id) => mut((db) => { db.transactions = db.transactions.filter((t) => t.id !== id) }),
   rules: async () => load().rules,
   addRule: (r) => mut((db) => { db.rules = [...db.rules.filter((x) => x.pattern !== r.pattern), r] }),
   setLanguage: (lang) => mut((db) => { db.members[0].language = lang }),
   recurring: async () => load().recurring ?? [],
-  addRecurring: (x) => mut((db) => { db.recurring = [...(db.recurring ?? []), { ...x, id: uid() }] }),
+  addRecurring: (x) => mut((db) => { db.recurring = [...(db.recurring ?? []), { ...x, id: x.id ?? uid() }] }),
   updateRecurring: (id, p) => mut((db) => { db.recurring = (db.recurring ?? []).map((x) => (x.id === id ? { ...x, ...p } : x)) }),
   invites: async () => load().invites ?? [],
   createInvite: async (i) => {
@@ -161,10 +161,10 @@ export const demoStore: DataStore = {
     return id
   },
   receiptFileUrl: async (path) => demoFiles.get(path) ?? localStorage.getItem('demo-file-' + path) ?? '',
-  addReceipt: async (x) => { const id = uid(); await mut((db) => { db.receipts = [{ ...x, id, created_at: new Date().toISOString() }, ...(db.receipts ?? [])] }); return id },
+  addReceipt: async (x) => { const id = x.id ?? uid(); await mut((db) => { db.receipts = [{ ...x, id, created_at: new Date().toISOString() }, ...(db.receipts ?? [])] }); return id },
   updateReceipt: (id, p) => mut((db) => { db.receipts = (db.receipts ?? []).map((x) => (x.id === id ? { ...x, ...p } : x)) }),
   deleteReceipt: (x) => mut((db) => { db.receipts = (db.receipts ?? []).filter((y) => y.id !== x.id); localStorage.removeItem('demo-file-' + x.file_path) }),
-  addTransactionReturningId: async (t) => { const id = uid(); await mut((db) => { db.transactions.push({ ...t, id }) }); return id },
+  addTransactionReturningId: async (t) => { const id = t.id ?? uid(); await mut((db) => { db.transactions.push({ ...t, id }) }); return id },
   scanReceipt: async () => {
     await new Promise((r) => setTimeout(r, 1200))
     return {
