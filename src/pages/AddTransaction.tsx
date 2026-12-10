@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
@@ -35,6 +35,11 @@ export default function AddTransaction() {
   const [split, setSplit] = useState<SplitState | null>(editing && isSplit(editing)
     ? { lines: editing.splits!.map((p) => ({ category_id: p.category_id, amount: p.amount.toFixed(2) })), auto: null } : null)
   const [err, setErr] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  // One id per new entry, made once when the form opens. A double tap or a resend after a lost answer
+  // writes the same id again, and the database ignores it, so the entry is never saved twice.
+  const newId = useRef(crypto.randomUUID())
+  const busy = useRef(false)
 
   const account = accounts.find((a) => a.id === accountId)
   const currency: Currency = account?.currency ?? 'CAD'
@@ -56,6 +61,7 @@ export default function AddTransaction() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (busy.current) return
     const amt = total
     if (!(amt > 0)) return setErr(t('amount') + ': ' + t('required'))
     let cat: { category_id: string | null; splits?: NewTransaction['splits'] } = { category_id: direction === 'transfer' ? null : categoryId }
@@ -73,14 +79,16 @@ export default function AddTransaction() {
       txn_date: date, amount: amt, currency, fx_rate: Number(fx) || 1, merchant: merchant || null, note: null,
       source: editing?.source ?? 'manual', status: 'confirmed',
     }
+    busy.current = true; setSaving(true); setErr(null)
     try {
-      if (editing) await store.updateTransaction(editing.id, tx); else await store.addTransaction(tx)
+      if (editing) await store.updateTransaction(editing.id, tx); else await store.addTransaction({ ...tx, id: newId.current })
       if (remember && !splitting && merchant && categoryId) await store.addRule({ pattern: merchant.toLowerCase().trim(), category_id: categoryId })
       await refresh()
       nav(-1)
     } catch (e2) {
       const msg = (e2 as Error).message
       setErr(msg === 'needs_migration_7' ? t('needsMigration7') : t('error', { e: msg }))
+      busy.current = false; setSaving(false)
     }
   }
 
@@ -149,7 +157,7 @@ export default function AddTransaction() {
         <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('alwaysCategory', { m: merchant })}</label>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <button type="submit" className="btn primary lg">{t('save')}</button>
+      <button type="submit" className="btn primary lg" disabled={saving}>{saving ? t('saving') : t('save')}</button>
     </form>
   )
 }

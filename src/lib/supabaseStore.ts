@@ -22,6 +22,9 @@ export const supabase: SupabaseClient | null = url && anon ? createClient(url, a
 const SCAN_FUNCTIONS = [import.meta.env.VITE_SCAN_FUNCTION || 'scan-receipt', 'hyper-function']
 const MISSING = /does not exist|schema cache|relation|column/i
 
+// Insert with the id made on the phone; if that id is already there (a repeated send), do nothing.
+const ONCE = { onConflict: 'id', ignoreDuplicates: true } as const
+
 const num = (v: unknown) => (v == null ? null : Number(v))
 
 function ok<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -59,10 +62,16 @@ export async function joinWithInvite(p: { code: string; email: string; password:
 
 export function makeSupabaseStore(sb: SupabaseClient): DataStore {
   let hid: string | null = null
+  // The signed-in user from the saved session (no network call, so it also works offline).
+  const userId = async () => {
+    const { data } = await sb.auth.getSession()
+    const id = data.session?.user.id
+    if (!id) throw new Error('Not authenticated')
+    return id
+  }
   const householdId = async () => {
     if (hid) return hid
-    const { data: u } = await sb.auth.getUser()
-    const rows = ok(await sb.from('household_members').select('household_id').eq('user_id', u.user?.id ?? '').order('created_at', { ascending: false }).limit(1))
+    const rows = ok(await sb.from('household_members').select('household_id').eq('user_id', await userId()).order('created_at', { ascending: false }).limit(1))
     hid = (rows as { household_id: string }[])[0]?.household_id ?? null
     if (!hid) throw new Error('NO_HOUSEHOLD')
     return hid
@@ -79,12 +88,11 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     household: async () => ok(await sb.from('households').select('*').eq('id', await householdId()).single()) as Household,
     members: async () => ok(await sb.from('household_members').select('user_id,display_name,role,language').eq('household_id', await householdId())) as Member[],
     me: async () => {
-      const { data: u } = await sb.auth.getUser()
-      const rows = ok(await sb.from('household_members').select('user_id,display_name,role,language').eq('household_id', await householdId()).eq('user_id', u.user?.id ?? '')) as Member[]
+      const rows = ok(await sb.from('household_members').select('user_id,display_name,role,language').eq('household_id', await householdId()).eq('user_id', await userId())) as Member[]
       return rows[0] ?? null
     },
     accounts: async () => (ok(await sb.from('accounts').select('*').eq('household_id', await householdId()).order('created_at')) as Record<string, unknown>[]).map(normAccount),
-    addAccount: async (a) => { ok(await sb.from('accounts').insert({ ...a, household_id: await householdId() })) },
+    addAccount: async (a) => { ok(await sb.from('accounts').upsert({ ...a, household_id: await householdId() }, ONCE)) },
     updateAccount: async (id, p) => { ok(await sb.from('accounts').update(p).eq('id', id)) },
     deleteAccount: async (id) => {
       const r = await sb.from('accounts').delete().eq('id', id)
@@ -94,9 +102,12 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     categories: async () => (ok(await sb.from('categories').select('*').eq('household_id', await householdId()).order('sort')) as Category[])
       .map((c) => ({ ...c, image_url: c.image_path ? sb.storage.from('category-images').getPublicUrl(c.image_path).data.publicUrl : null })),
     addCategory: async (c) => {
-      const r = await sb.from('categories').insert({ ...c, household_id: await householdId() }).select('id').single()
+      const { image_url: _u, ...row } = c as typeof c & { image_url?: unknown }
+      const id = c.id ?? crypto.randomUUID()
+      const r = await sb.from('categories').upsert({ ...row, id, household_id: await householdId() }, ONCE)
       if (r.error && MISSING.test(r.error.message)) throw new Error('needs_migration_5')
-      return (ok(r) as { id: string }).id
+      ok(r)
+      return id
     },
     updateCategory: async (id, p) => {
       const r = await sb.from('categories').update(p).eq('id', id)
@@ -113,7 +124,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     budgets: async () => (ok(await sb.from('budgets').select('*').eq('household_id', await householdId())) as Budget[]).map((b) => ({ ...b, amount: Number(b.amount) })),
     setBudget: async (b) => { ok(await sb.from('budgets').upsert({ household_id: await householdId(), category_id: b.category_id, month: b.month, amount: b.amount }, { onConflict: 'category_id,month' })) },
     transactions: async () => (ok(await sb.from('transactions').select('*').eq('household_id', await householdId()).order('txn_date', { ascending: false }).limit(5000)) as Record<string, unknown>[]).map(normTx),
-    addTransaction: async (t) => { txOk(await sb.from('transactions').insert({ ...txRow(t), household_id: await householdId() })) },
+    addTransaction: async (t) => { txOk(await sb.from('transactions').upsert({ ...txRow(t), household_id: await householdId() }, ONCE)) },
     updateTransaction: async (id, p) => { txOk(await sb.from('transactions').update(txRow(p)).eq('id', id)) },
     deleteTransaction: async (id) => { ok(await sb.from('transactions').delete().eq('id', id)) },
     rules: async () => ok(await sb.from('category_rules').select('pattern,category_id').eq('household_id', await householdId())) as { pattern: string; category_id: string }[],
@@ -127,7 +138,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
       }
       return (r.data as Record<string, unknown>[]).map((x) => ({ ...(x as unknown as Recurring), amount: Number(x.amount) }))
     },
-    addRecurring: async (x) => { ok(await sb.from('recurring').insert({ ...x, household_id: await householdId() })) },
+    addRecurring: async (x) => { ok(await sb.from('recurring').upsert({ ...x, household_id: await householdId() }, ONCE)) },
     updateRecurring: async (id, p) => { ok(await sb.from('recurring').update(p).eq('id', id)) },
     deleteRecurring: async (id) => { ok(await sb.from('recurring').delete().eq('id', id)) },
     invites: async () => {
@@ -147,8 +158,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     removeMember: async (userId) => { ok(await sb.rpc('remove_member', { p_household: await householdId(), p_user: userId })) },
     requestJoin: async (code, name, lang) => ok(await sb.rpc('request_join', { p_code: code, p_display_name: name, p_language: lang })) as 'pending' | 'member',
     myJoinRequest: async () => {
-      const { data: u } = await sb.auth.getUser()
-      const r = await sb.from('join_requests').select('id,user_id,email,display_name,role,status,created_at').eq('user_id', u.user?.id ?? '').order('created_at', { ascending: false }).limit(1)
+      const r = await sb.from('join_requests').select('id,user_id,email,display_name,role,status,created_at').eq('user_id', await userId()).order('created_at', { ascending: false }).limit(1)
       if (r.error) return null
       return (r.data as JoinRequest[])[0] ?? null
     },
@@ -165,13 +175,21 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
       return path
     },
     receiptFileUrl: async (path) => (ok(await sb.storage.from('receipts').createSignedUrl(path, 3600)) as { signedUrl: string }).signedUrl,
-    addReceipt: async (x) => (ok(await sb.from('receipts').insert({ ...x, household_id: await householdId() }).select('id').single()) as { id: string }).id,
+    addReceipt: async (x) => {
+      const id = x.id ?? crypto.randomUUID()
+      ok(await sb.from('receipts').upsert({ ...x, id, household_id: await householdId() }, ONCE))
+      return id
+    },
     updateReceipt: async (id, p) => { ok(await sb.from('receipts').update(p).eq('id', id)) },
     deleteReceipt: async (x) => {
       ok(await sb.from('receipts').delete().eq('id', x.id))
       await sb.storage.from('receipts').remove([x.file_path])
     },
-    addTransactionReturningId: async (t) => (txOk(await sb.from('transactions').insert({ ...txRow(t), household_id: await householdId() }).select('id').single()) as { id: string }).id,
+    addTransactionReturningId: async (t) => {
+      const id = t.id ?? crypto.randomUUID()
+      txOk(await sb.from('transactions').upsert({ ...txRow(t), id, household_id: await householdId() }, ONCE))
+      return id
+    },
     scanReceipt: async (path, categories) => {
       // 'scan-receipt' is the documented name; 'hyper-function' is the name the dashboard gave it on first deploy.
       let code = 'not_deployed'
@@ -189,8 +207,7 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
       throw new Error(code)
     },
     setLanguage: async (lang) => {
-      const { data: u } = await sb.auth.getUser()
-      ok(await sb.from('household_members').update({ language: lang }).eq('household_id', await householdId()).eq('user_id', u.user?.id ?? ''))
+      ok(await sb.from('household_members').update({ language: lang }).eq('household_id', await householdId()).eq('user_id', await userId()))
     },
   }
 }

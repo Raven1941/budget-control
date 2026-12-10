@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n, catName, type TKey } from '../lib/i18n'
@@ -141,8 +141,11 @@ function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone:
   const cats = categories.filter((c) => !c.archived && (f.direction === 'income' ? c.kind === 'income' : c.kind !== 'income'))
   const fromList = f.direction === 'expense' ? active : cashAccts
 
+  const [saving, setSaving] = useState(false)
+  const newId = useRef(crypto.randomUUID())
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (saving) return
     const amount = Number(f.amount.replace(',', '.'))
     if (!f.name.trim()) return setErr(t('name') + ': ' + t('required'))
     if (!(amount > 0)) return setErr(t('amount') + ': ' + t('required'))
@@ -155,10 +158,11 @@ function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone:
       currency: acc?.currency ?? 'CAD', frequency: f.frequency,
       start_date: keepStart ? initial!.start_date : f.date, next_date: f.date, active: initial?.active ?? true,
     }
+    setSaving(true)
     try {
-      if (initial) await store.updateRecurring(initial.id, row); else await store.addRecurring(row)
+      if (initial) await store.updateRecurring(initial.id, row); else await store.addRecurring({ ...row, id: newId.current })
       await refresh(); onDone()
-    } catch (e2) { setErr(t('error', { e: (e2 as Error).message })) }
+    } catch (e2) { setErr(t('error', { e: (e2 as Error).message })); setSaving(false) }
   }
 
   const tabs: [Direction, string][] = [['expense', t('expense')], ['income', t('incomeF')], ['transfer', t('debtPayment')]]
@@ -184,7 +188,7 @@ function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone:
         <Field label={t('payTo')}><select value={f.to_account_id} onChange={set('to_account_id')}>{creditAccts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <div className="row-actions"><button type="submit" className="btn primary">{t('save')}</button><button type="button" className="btn" onClick={onDone}>{t('cancel')}</button></div>
+      <div className="row-actions"><button type="submit" className="btn primary" disabled={saving}>{saving ? t('saving') : t('save')}</button><button type="button" className="btn" onClick={onDone}>{t('cancel')}</button></div>
     </form>
   )
 }
