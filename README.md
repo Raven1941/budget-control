@@ -23,6 +23,16 @@ npm run build
 3. Authentication → URL configuration: add the app URL to Redirect URLs.
 4. Copy `.env.example` to `.env.local` and fill in the Project URL and anon key.
 
+## Database updates
+Run each new file from `supabase/migrations/` once, in order, in Supabase → SQL Editor.
+- `0008_security_hardening.sql` (Dec 2026): access rules for signed-in users only, no anonymous calls to database functions, indexes on all links between tables. Safe to run twice.
+
+## Backups
+More → "Back up all data" downloads one JSON file with every account, category, budget, transaction, rule, recurring payment and receipt record. Keep it somewhere safe (for example Google Drive) once a month.
+
+## Code checks
+Every pull request runs lint, tests and a build on GitHub Actions (`.github/workflows/ci.yml`).
+
 ## Roadmap
 - Step 3: receipt photo / PDF bill reading with AI (EN/RU).
 - Step 4: CIBC email alert import into the review queue. 

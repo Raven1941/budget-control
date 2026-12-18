@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
-import { autoStyle, COLOR_CHOICES, EMOJI_CHOICES } from '../lib/catStyle'
+import { autoStyle, CAT_ICONS, COLOR_CHOICES, EMOJI_CHOICES } from '../lib/catStyle'
 import { squareImage } from '../lib/image'
 import type { Category } from '../lib/types'
 import { Card, CatIcon, Field, Icon, ICONS } from '../components/ui'
@@ -128,7 +128,7 @@ function CategoryForm({ initial, onDone }: { initial: Category | null; onDone: (
       {tab === 'emoji' ? (
         <>
           <div className="emoji-grid" role="listbox" aria-label={t('emojiTab')}>
-            <button type="button" role="option" aria-selected={!icon} className={`emoji-opt auto ${!icon ? 'on' : ''}`} onClick={() => setIcon(null)}>{auto.emoji}<small>{t('autoPick')}</small></button>
+            <button type="button" role="option" aria-selected={!icon} className={`emoji-opt auto ${!icon ? 'on' : ''}`} onClick={() => setIcon(null)}><Icon d={CAT_ICONS[auto.icon]} size={22} /><small>{t('autoPick')}</small></button>
             {EMOJI_CHOICES.map((e) => <button key={e} type="button" role="option" aria-selected={icon === e} className={`emoji-opt ${icon === e ? 'on' : ''}`} onClick={() => setIcon(e)}>{e}</button>)}
           </div>
           <Field label={t('ownEmoji')}><input value={icon ?? ''} onChange={(e) => setIcon(e.target.value.trim().slice(0, 8) || null)} placeholder="🎣" style={{ fontSize: 22 }} /></Field>

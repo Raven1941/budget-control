@@ -68,6 +68,9 @@ const en = {
   saving: 'Saving…', offlineNow: 'Offline. You can keep adding entries: they are saved on this phone.', pendingSync: '{n} change(s) waiting to sync',
   syncingNow: 'Syncing {n} change(s)…', syncNow: 'Sync now', syncFailed: 'Not saved on the server: {e}', dismiss: 'Dismiss', lastSynced: 'Data from {x}',
   needsMigration7: 'Split expenses need a one-time database update: run supabase/migrations/0007_transaction_splits.sql in Supabase SQL Editor.',
+  reports: 'Reports', billsThisWeek: 'Bills due this week', setBudgets: 'Set budgets', seeReports: 'Charts and reports',
+  almostUsed: 'Almost used · {x} left', leftX: '{x} left', otherCats: 'Other', noDataBefore: 'No data before {x}',
+  deletedTx: 'Transaction deleted', undo: 'Undo', close: 'Close', yesterday: 'Yesterday', backupJson: 'Back up all data',
 }
 type Dict = typeof en
 const ru: Dict = {
@@ -137,6 +140,9 @@ const ru: Dict = {
   saving: 'Сохранение…', offlineNow: 'Нет интернета. Можно продолжать вносить записи: они сохраняются на телефоне.', pendingSync: 'Ждут отправки: {n}',
   syncingNow: 'Отправка изменений: {n}…', syncNow: 'Отправить', syncFailed: 'Не сохранено на сервере: {e}', dismiss: 'Скрыть', lastSynced: 'Данные от {x}',
   needsMigration7: 'Для разделения расходов нужно один раз обновить базу: выполните supabase/migrations/0007_transaction_splits.sql в Supabase SQL Editor.',
+  reports: 'Отчёты', billsThisWeek: 'Платежи на этой неделе', setBudgets: 'Задать бюджет', seeReports: 'Графики и отчёты',
+  almostUsed: 'Почти исчерпан · осталось {x}', leftX: 'Осталось {x}', otherCats: 'Прочее', noDataBefore: 'Нет данных до {x}',
+  deletedTx: 'Операция удалена', undo: 'Отменить', close: 'Закрыть', yesterday: 'Вчера', backupJson: 'Резервная копия данных',
 }
 export type TKey = keyof Dict
 const dicts: Record<Lang, Dict> = { en, ru }

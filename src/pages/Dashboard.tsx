@@ -4,12 +4,10 @@ import { isSplit, txParts } from '../lib/split'
 import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney, daysInMonth } from '../lib/money'
 import { todayISO } from '../lib/demoStore'
-import { monthTrend } from '../lib/budget'
+import { budgetTone, monthTrend } from '../lib/budget'
 import { upcoming, addDaysISO } from '../lib/recurring'
 import { useRelDate } from '../lib/useRelDate'
-import { catStyle } from '../lib/catStyle'
-import { Bar, Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
-import { Donut, Trend } from '../components/charts'
+import { Bar, BudgetHint, Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { MonthPicker } from '../components/MonthPicker'
 
 export default function Dashboard() {
@@ -23,22 +21,18 @@ export default function Dashboard() {
   const today = todayISO()
   const daysLeft = today.slice(0, 7) === summary.month.slice(0, 7) ? daysInMonth(summary.month) - Number(today.slice(8)) + 1 : 0
   const usedPct = summary.totalBudget > 0 ? (summary.spent / summary.totalBudget) * 100 : 0
-  const recent = [...transactions].sort((a, b) => (a.txn_date < b.txn_date ? 1 : -1)).slice(0, 5)
+  const recent = [...transactions].sort((a, b) => (a.txn_date < b.txn_date ? 1 : -1)).slice(0, 3)
   const catById = new Map(categories.map((c) => [c.id, c]))
   const accById = new Map(accounts.map((a) => [a.id, a]))
 
-  const spentLines = [...summary.categories].filter((l) => l.spent > 0).sort((a, b) => b.spent - a.spent)
-  const top = spentLines.slice(0, 5)
-  const rest = spentLines.slice(5).reduce((s, l) => s + l.spent, 0)
-  const slices = [
-    ...top.map((l) => ({ label: catName(l.category, lang), value: l.spent, color: catStyle(l.category).color })),
-    ...(rest > 0 ? [{ label: '…', value: rest, color: '#94A3B8' }] : []),
-  ]
   const trend = monthTrend(transactions, month, 6)
   const prevSpent = trend[trend.length - 2]?.spent ?? 0
   const delta = prevSpent > 0 ? Math.round(((summary.spent - prevSpent) / prevSpent) * 100) : null
-  const shortMonth = (k: string) => new Date(k + 'T12:00').toLocaleDateString(loc, { month: 'short' }).replace('.', '')
-  const soon = upcoming(recurring, summary.credit, today, 14).filter((x) => x.direction !== 'income' && x.date <= addDaysISO(today, 14)).slice(0, 4)
+  const soon = upcoming(recurring, summary.credit, today, 7).filter((x) => x.direction !== 'income' && x.date <= addDaysISO(today, 7)).slice(0, 4)
+  // Budgets that need attention first: over, then almost used, then the most used.
+  const rank = { over: 0, warn: 1, ok: 2 } as const
+  const watch = summary.categories.filter((l) => l.limit > 0)
+    .sort((a, b) => rank[budgetTone(a.spent, a.limit)] - rank[budgetTone(b.spent, b.limit)] || b.spent / b.limit - a.spent / a.limit).slice(0, 4)
   const firstName = me?.display_name?.split(' ')[0]
 
   return (
@@ -58,7 +52,7 @@ export default function Dashboard() {
         </div>
         <div className={`hero-num ${summary.leftInBudget < 0 ? 'neg' : ''}`}>{m(summary.leftInBudget)}</div>
         {daysLeft > 0 && <div className="hero-sub">{t('daysLeft', { n: daysLeft })} · {t('perDay', { x: m(summary.dailyAllowance) })}</div>}
-        <Bar pct={usedPct} tone={usedPct > 100 ? 'over' : 'ok'} />
+        <Bar pct={usedPct} tone={budgetTone(summary.spent, summary.totalBudget)} />
         <div className="hero-row small">
           <span>{t('spent')} <b>{m(summary.spent)}</b></span>
           <span>{t('income')} <b>{m(summary.income)}</b></span>
@@ -69,7 +63,7 @@ export default function Dashboard() {
         <Link to="/add"><span className="q-ico"><Icon d={ICONS.plus} /></span>{t('expense')}</Link>
         <Link to="/scan"><span className="q-ico"><Icon d={ICONS.camera} /></span>{t('scan')}</Link>
         <Link to="/bills"><span className="q-ico"><Icon d={ICONS.calendar} /></span>{t('nav_bills')}</Link>
-        <Link to="/budgets"><span className="q-ico"><Icon d={ICONS.pie} /></span>{t('nav_budgets')}</Link>
+        <Link to="/reports"><span className="q-ico"><Icon d={ICONS.chart} /></span>{t('reports')}</Link>
       </nav>
 
       {joinRequests.length > 0 && (
@@ -88,7 +82,7 @@ export default function Dashboard() {
 
       {soon.length > 0 && (
         <Card className="list-card">
-          <div className="row-between" style={{ paddingTop: 14 }}><h2>{t('upcomingBills')}</h2><Link to="/bills" className="small strong">{t('seeAll')}</Link></div>
+          <div className="row-between" style={{ paddingTop: 14 }}><h2>{t('billsThisWeek')}</h2><Link to="/bills" className="small strong">{t('seeAll')}</Link></div>
           {soon.map((x) => (
             <Link key={x.key} to="/bills" className="tx-row" style={{ color: 'inherit' }}>
               <CatIcon category={x.kind === 'credit' ? null : catById.get(x.categoryId ?? '')} size="sm" />
@@ -100,58 +94,24 @@ export default function Dashboard() {
       )}
 
       <Card>
-        <h2>{t('spendingByCategory')}</h2>
-        {slices.length === 0 ? <div className="empty"><div className="big">🧾</div>{t('noTxYet')}</div> : (
-          <div className="donut-wrap">
-            <Donut slices={slices} center={t('expenses')} total={m0(summary.spent)} />
-            <div className="legend">
-              {slices.map((s) => (
-                <div key={s.label} className="legend-row">
-                  <span className="legend-dot" style={{ background: s.color }} />
-                  <span className="grow ellipsis">{s.label}</span>
-                  <span className="strong">{summary.spent > 0 ? Math.round((s.value / summary.spent) * 100) : 0}%</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </Card>
-
-      <Card>
         <div className="row-between"><h2>{t('budgetByCategory')}</h2><Link to="/budgets" className="small strong">{t('seeAll')}</Link></div>
-        {summary.categories.length === 0 && <p className="muted">{t('noBudget')}</p>}
-        {summary.categories.map((l) => (
+        {watch.length === 0 && <p className="muted">{t('noBudget')} · <Link to="/budgets" className="strong">{t('setBudgets')}</Link></p>}
+        {watch.map((l) => (
           <div key={l.category.id} className="cat-line">
             <div className="cat-head">
               <CatIcon category={l.category} size="sm" />
               <div className="grow">
                 <div className="row-between">
                   <span className="strong ellipsis">{catName(l.category, lang)}</span>
-                  <span className={`small ${l.over ? 'text-over strong' : 'muted'}`}>{m(l.spent)}{l.limit > 0 && ` / ${m0(l.limit)}`}</span>
+                  <span className={`small ${l.over ? 'text-red strong' : 'muted'}`}>{m(l.spent)} / {m0(l.limit)}</span>
                 </div>
-                <Bar pct={l.pct} tone={l.over ? 'over' : l.warn ? 'warn' : 'ok'} />
+                <Bar pct={l.pct} tone={budgetTone(l.spent, l.limit)} />
+                <BudgetHint spent={l.spent} limit={l.limit} />
               </div>
             </div>
           </div>
         ))}
-      </Card>
-
-      <Card>
-        <div className="row-between">
-          <h2>{t('last6Months')}</h2>
-          <div className="legend-inline"><span><i className="legend-dot" style={{ background: 'var(--teal-light)' }} />{t('income')}</span><span><i className="legend-dot" style={{ background: 'var(--teal)' }} />{t('expenses')}</span></div>
-        </div>
-        <Trend points={trend} current={month} label={shortMonth} />
-      </Card>
-
-      <Card>
-        <div className="row-between"><h2>{t('creditAndDebts')}</h2><Link to="/credit" className="small strong">{t('seeAll')}</Link></div>
-        <div className="stat-grid">
-          <div className="stat-box"><div className="muted small">{t('totalOwed')}</div><div className="stat">{m(summary.totalOwed)}</div></div>
-          <div className="stat-box"><div className="muted small">{t('dueThisMonth')}</div><div className="stat">{m(summary.totalDue)}</div></div>
-          <div className="stat-box"><div className="muted small">{t('interestThisMonth')}</div><div className="stat text-over">{m(summary.totalInterest)}</div></div>
-          <div className="stat-box"><div className="muted small">{t('cashAfterPayments')}</div><div className="stat">{m(summary.cashAfterPayments)}</div></div>
-        </div>
+        <Link to="/reports" className="see-reports small strong"><Icon d={ICONS.chart} size={16} />{t('seeReports')}</Link>
       </Card>
 
       <Card className="list-card">

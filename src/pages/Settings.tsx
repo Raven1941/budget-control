@@ -6,11 +6,12 @@ import { resetDemo } from '../lib/demoStore'
 import { supabase, supabaseHost } from '../lib/supabaseStore'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { transactionsCsv, downloadText } from '../lib/csv'
+import { backupJson } from '../lib/backup'
 import { Card, Icon, ICONS } from '../components/ui'
 import { FamilySection } from '../components/Family'
 
 export default function Settings() {
-  const { store, members, household, transactions, accounts, categories, me } = useData()
+  const { store, members, household, transactions, accounts, categories, me, budgets, rules, recurring } = useData()
   const { t, lang, setLang } = useI18n()
   const [theme, setThemeState] = useState<Theme>(getTheme())
   const [pw, setPw] = useState('')
@@ -22,6 +23,12 @@ export default function Settings() {
   }
   const change = async (l: 'en' | 'ru') => { setLang(l); try { await store.setLanguage(l) } catch { /* offline is fine */ } }
   const pickTheme = (x: Theme) => { setTheme(x); setThemeState(x) }
+  const backup = async () => {
+    let receipts = null
+    try { receipts = await store.receipts() } catch { /* receipts not set up or offline: back up the rest */ }
+    downloadText(`family-budget-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      backupJson({ household, members, accounts, categories, budgets, transactions, rules, recurring, receipts }), 'application/json')
+  }
   const exportAll = () => downloadText(`family-budget-all-${new Date().toISOString().slice(0, 10)}.csv`,
     transactionsCsv([...transactions].sort((a, b) => (a.txn_date < b.txn_date ? -1 : 1)), { accounts, categories, members, lang }))
   const standalone = typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone)
@@ -59,12 +66,14 @@ export default function Settings() {
 
       <div className="section-title"><h2>{t('general')}</h2></div>
       <Card className="menu-list">
+        <Link to="/reports" className="menu-item"><Icon d={ICONS.chart} />{t('reports')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/budgets" className="menu-item"><Icon d={ICONS.pie} />{t('budgets')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/bills" className="menu-item"><Icon d={ICONS.calendar} />{t('bills')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/categories" className="menu-item"><Icon d={ICONS.grid} />{t('categoriesT')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/receipts" className="menu-item"><Icon d={ICONS.receipt} />{t('receipts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/credit" className="menu-item"><Icon d={ICONS.card} />{t('creditAndDebts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <button type="button" className="menu-item" onClick={exportAll}><Icon d={ICONS.download} />{t('exportCsv')}<span className="chev muted small">{transactions.length}</span></button>
+        <button type="button" className="menu-item" onClick={() => void backup()}><Icon d={ICONS.shield} />{t('backupJson')}<span className="chev muted small">JSON</span></button>
       </Card>
 
       <FamilySection />

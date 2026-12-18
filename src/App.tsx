@@ -16,6 +16,7 @@ import Bills from './pages/Bills'
 import Scan from './pages/Scan'
 import Receipts from './pages/Receipts'
 import Categories from './pages/Categories'
+import Reports from './pages/Reports'
 import { Login, Onboarding } from './pages/Login'
 import { makeOfflineStore } from './lib/offline'
 import { indexedKV } from './lib/kv'
@@ -29,12 +30,12 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
-  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar], ['/receipts', t('receipts'), ICONS.receipt]]
+  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar], ['/receipts', t('receipts'), ICONS.receipt], ['/reports', t('reports'), ICONS.chart]]
   return (
     <div className="shell">
       <nav className="sidenav" aria-label="Main">
         <div className="brand"><img src="/favicon.svg" alt="" width={36} height={36} style={{ borderRadius: 11 }} />{t('appName')}</div>
-        {[items[0], items[1], items[5], items[6], items[2], items[3], items[4]].map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
+        {[items[0], items[1], items[5], items[6], items[2], items[7], items[3], items[4]].map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
         <Link to="/add" className="btn primary">+ {t('newTransaction')}</Link>
       </nav>
       <main className="content">
@@ -51,6 +52,7 @@ function Shell() {
           <Route path="/scan" element={<Scan />} />
           <Route path="/receipts" element={<Receipts />} />
           <Route path="/categories" element={<Categories />} />
+          <Route path="/reports" element={<Reports />} />
         </Routes>
       </main>
       {!onAdd && <nav className="tabbar" aria-label="Menu">

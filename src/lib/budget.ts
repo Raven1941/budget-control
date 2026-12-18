@@ -22,7 +22,7 @@ export interface CategoryLine {
   limit: number
   pct: number      // 0..100+ (uncapped)
   over: boolean
-  warn: boolean    // >= 90% and not over
+  warn: boolean    // >= 80% and not over
 }
 
 export interface CreditLine {
@@ -114,7 +114,7 @@ export function summarizeMonth(input: {
       const s = round2(spentByCat.get(c.id) ?? 0)
       const limit = limitByCat.get(c.id) ?? 0
       const pct = limit > 0 ? Math.round((s / limit) * 100) : s > 0 ? 100 : 0
-      return { category: c, spent: s, limit, pct, over: limit > 0 ? s > limit : false, warn: limit > 0 && pct >= 90 && s <= limit }
+      return { category: c, spent: s, limit, pct, over: limit > 0 ? s > limit : false, warn: limit > 0 && pct >= WARN_PCT && s <= limit }
     })
     .filter((l) => l.limit > 0 || l.spent > 0)
     .sort((a, b) => a.category.sort - b.category.sort)
@@ -198,6 +198,15 @@ export function addDays(date: string, n: number): string {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
 }
 
+/** A budget line turns amber from this share of its limit, red when over. */
+export const WARN_PCT = 80
+export type BudgetTone = 'ok' | 'warn' | 'over'
+export function budgetTone(spent: number, limit: number): BudgetTone {
+  if (limit <= 0) return 'ok'
+  if (spent > limit + 0.004) return 'over'
+  return (spent / limit) * 100 >= WARN_PCT ? 'warn' : 'ok'
+}
+
 /** Suggest a category from learned rules (case-insensitive substring of merchant). */
 export function suggestCategory(merchant: string, rules: { pattern: string; category_id: string }[]): string | null {
   const m = merchant.toLowerCase()
@@ -225,4 +234,19 @@ export function monthTrend(transactions: Transaction[], month: string, n = 6): T
     out.push({ month: key, income: round2(income), spent: round2(spent) })
   }
   return out
+}
+
+/** First month that has any entry ('YYYY-MM-01'), or null when there are none. Months before it have no data. */
+export function firstDataMonth(transactions: Pick<Transaction, 'txn_date'>[]): string | null {
+  let min: string | null = null
+  for (const t of transactions) if (!min || t.txn_date < min) min = t.txn_date
+  return min ? `${min.slice(0, 7)}-01` : null
+}
+
+/** The biggest `top` parts as they are, the rest added up into one "Other" part. */
+export function topAndOther<T extends { value: number }>(items: T[], top: number, other: (sum: number) => T): T[] {
+  const sorted = [...items].filter((x) => x.value > 0).sort((a, b) => b.value - a.value)
+  if (sorted.length <= top + 1) return sorted
+  const rest = sorted.slice(top).reduce((s, x) => s + x.value, 0)
+  return [...sorted.slice(0, top), other(rest)]
 }
