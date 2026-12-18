@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 /* ---------- Design tokens (light) ---------- */
 :root {
@@ -416,3 +416,75 @@ textarea.paste { width: 100%; min-height: 120px; resize: vertical; border: 1px s
 .import-row { cursor: pointer; }
 .import-row input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--teal); flex: none; }
 .import-row.off { opacity: .55; }
+
+/* =====================================================================
+   Ocean Glass look (default). Settings > Appearance > Style can switch
+   back to the classic teal look, which removes data-look='glass'.
+   ===================================================================== */
+:root[data-look='glass'] {
+  --bg: #EAF1F3; --card: rgba(255,255,255,.58); --line: rgba(255,255,255,.7); --soft: #E8EEF0;
+  --teal: #0D9488; --teal-ink: #0B7A70; --teal-soft: #DDF5F1;
+  --hero: radial-gradient(90% 120% at 110% -10%, rgba(45,212,191,.55) 0%, transparent 50%), radial-gradient(70% 90% at -20% 120%, rgba(20,184,166,.30) 0%, transparent 55%), #0B1220;
+  --shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 28px -14px rgba(11,18,32,.18); --shadow-lg: 0 18px 40px -16px rgba(11,18,32,.6);
+  --glass: rgba(255,255,255,.62);
+  --page-bg: radial-gradient(70% 45% at 90% -5%, rgba(45,212,191,.55), transparent 70%),
+    radial-gradient(60% 40% at -10% 30%, rgba(56,189,248,.28), transparent 70%),
+    radial-gradient(60% 40% at 100% 75%, rgba(20,184,166,.25), transparent 70%), #EAF1F3;
+  --row-bg: #F7FAFB; --row-review-bg: #FFF4EC;
+  --fab-bg: #0B1220; --fab-ink: #5EEAD4;
+  --radius: 20px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-look='glass']:not([data-theme='light']) {
+    --bg: #060A10; --card: rgba(22,30,42,.6); --line: rgba(255,255,255,.06); --soft: rgba(255,255,255,.06);
+    --teal: #14B8A6; --teal-ink: #5EEAD4; --teal-soft: rgba(45,212,191,.12);
+    --hero: radial-gradient(90% 120% at 110% -10%, rgba(45,212,191,.45) 0%, transparent 50%), radial-gradient(70% 90% at -20% 120%, rgba(20,184,166,.22) 0%, transparent 55%), #0E1626;
+    --shadow: 0 1px 0 rgba(255,255,255,.04) inset; --shadow-lg: 0 10px 28px -8px rgba(20,184,166,.35);
+    --glass: rgba(14,20,30,.6);
+    --page-bg: radial-gradient(70% 45% at 90% -5%, rgba(45,212,191,.28), transparent 70%),
+      radial-gradient(60% 40% at -10% 35%, rgba(56,189,248,.14), transparent 70%),
+      radial-gradient(60% 40% at 100% 80%, rgba(20,184,166,.16), transparent 70%), #060A10;
+    --row-bg: #111925; --row-review-bg: #2A1A10;
+    --fab-bg: #2DD4BF; --fab-ink: #06201D;
+  }
+}
+:root[data-look='glass'][data-theme='dark'] {
+  --bg: #060A10; --card: rgba(22,30,42,.6); --line: rgba(255,255,255,.06); --soft: rgba(255,255,255,.06);
+  --teal: #14B8A6; --teal-ink: #5EEAD4; --teal-soft: rgba(45,212,191,.12);
+  --hero: radial-gradient(90% 120% at 110% -10%, rgba(45,212,191,.45) 0%, transparent 50%), radial-gradient(70% 90% at -20% 120%, rgba(20,184,166,.22) 0%, transparent 55%), #0E1626;
+  --shadow: 0 1px 0 rgba(255,255,255,.04) inset; --shadow-lg: 0 10px 28px -8px rgba(20,184,166,.35);
+  --glass: rgba(14,20,30,.6);
+  --page-bg: radial-gradient(70% 45% at 90% -5%, rgba(45,212,191,.28), transparent 70%),
+    radial-gradient(60% 40% at -10% 35%, rgba(56,189,248,.14), transparent 70%),
+    radial-gradient(60% 40% at 100% 80%, rgba(20,184,166,.16), transparent 70%), #060A10;
+  --row-bg: #111925; --row-review-bg: #2A1A10;
+  --fab-bg: #2DD4BF; --fab-ink: #06201D;
+}
+[data-look='glass'] body { background: var(--page-bg); background-attachment: fixed; }
+[data-look='glass'] .card, [data-look='glass'] .quick .q-ico, [data-look='glass'] .review-banner {
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
+[data-look='glass'] .review-banner { background: color-mix(in srgb, var(--orange-soft) 70%, transparent); }
+[data-look='glass'] .hero { border-radius: 26px; border: 1px solid rgba(255,255,255,.08); }
+[data-look='glass'] .hero::after { background: radial-gradient(circle, rgba(94,234,212,.25), transparent 70%); }
+[data-look='glass'] .hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .07;
+  background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(120deg, transparent 30%, #000 100%); mask-image: linear-gradient(120deg, transparent 30%, #000 100%); }
+[data-look='glass'] :is(.hero-num, .stat, .amt, .tx-sheet-amt, .donut-total, h1, .invite-code) { font-family: 'Space Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
+[data-look='glass'] .hero-num { font-weight: 600; }
+[data-look='glass'] .hero-num:not(.md) { font-size: 44px; }
+[data-look='glass'] .hero .bar { height: 6px; min-height: 6px; }
+[data-look='glass'] .hero .bar-fill.ok { background: linear-gradient(90deg, #5EEAD4, #2DD4BF); box-shadow: 0 0 12px rgba(94,234,212,.7); }
+[data-look='glass'] .bar-fill.ok { background: linear-gradient(90deg, #2DD4BF, #0D9488); }
+[data-look='glass'] :is(.card h2, .section-title h2) { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 700; }
+[data-look='glass'] .quick .q-ico { width: 56px; height: 56px; border-radius: 50%; background: var(--card); border: 1px solid rgba(45,212,191,.45); }
+[data-look='glass'] .cat-ico:not(.xs):not(.lg) { border-radius: 14px; }
+[data-look='glass'] :is(.tabbar .fab, .btn.primary, .icon-btn.primary, .scan-ico) { background: var(--fab-bg); color: var(--fab-ink);
+  box-shadow: 0 10px 26px -8px rgba(11,18,32,.55), 0 0 0 1px rgba(94,234,212,.35) inset; }
+[data-look='glass'] .tabbar { border-radius: 28px; }
+[data-look='glass'] .tabbar a.active { color: var(--ink); }
+[data-look='glass'] .sidenav .logo { background: var(--fab-bg); color: var(--fab-ink); }
+/* rows that slide must stay solid, or the red Delete shows through the glass */
+[data-look='glass'] .swipe-body { background: var(--row-bg); }
+[data-look='glass'] .swipe.is-review .swipe-body { background: var(--row-review-bg); }
+[data-look='glass'] .sheet { background: var(--row-bg); }
+[data-look='glass'] :is(.field input, .field select, .budget-input, .search-input, textarea.paste) { background: color-mix(in srgb, var(--row-bg) 85%, transparent); }

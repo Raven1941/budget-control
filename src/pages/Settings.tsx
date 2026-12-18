@@ -4,7 +4,7 @@ import { useData } from '../lib/data'
 import { useI18n } from '../lib/i18n'
 import { resetDemo } from '../lib/demoStore'
 import { supabase, supabaseHost } from '../lib/supabaseStore'
-import { getTheme, setTheme, type Theme } from '../lib/theme'
+import { getLook, getTheme, setLook, setTheme, type Look, type Theme } from '../lib/theme'
 import { transactionsCsv, downloadText } from '../lib/csv'
 import { backupJson } from '../lib/backup'
 import { Card, Icon, ICONS } from '../components/ui'
@@ -23,6 +23,8 @@ export default function Settings() {
   }
   const change = async (l: 'en' | 'ru') => { setLang(l); try { await store.setLanguage(l) } catch { /* offline is fine */ } }
   const pickTheme = (x: Theme) => { setTheme(x); setThemeState(x) }
+  const [look, setLookState] = useState<Look>(getLook())
+  const pickLook = (x: Look) => { setLook(x); setLookState(x) }
   const backup = async () => {
     let receipts = null
     try { receipts = await store.receipts() } catch { /* receipts not set up or offline: back up the rest */ }
@@ -51,6 +53,13 @@ export default function Settings() {
           {(['auto', 'light', 'dark'] as Theme[]).map((x) => (
             <button key={x} type="button" role="radio" aria-checked={theme === x} className={theme === x ? 'on' : ''} onClick={() => pickTheme(x)}>
               {x === 'auto' ? t('themeAuto') : x === 'light' ? `☀️ ${t('themeLight')}` : `🌙 ${t('themeDark')}`}
+            </button>
+          ))}
+        </div>
+        <div className="segmented" role="radiogroup" aria-label={t('lookLabel')} style={{ marginTop: 10 }}>
+          {(['glass', 'classic'] as Look[]).map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={look === x} className={look === x ? 'on' : ''} onClick={() => pickLook(x)}>
+              {x === 'glass' ? t('lookGlass') : t('lookClassic')}
             </button>
           ))}
         </div>
