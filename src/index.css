@@ -361,6 +361,8 @@ button, input, select { font: inherit; color: inherit; }
 /* legend: wrap long names, no cut-off */
 .legend-name { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
 .legend-row { align-items: flex-start; } .legend-row .legend-dot { margin-top: 4px; }
+.legend-toggle { width: 100%; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.legend-sub { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0 18px; font-size: 12px; }
 
 /* trend: months before the first entry */
 .trend-none { width: 70%; max-width: 34px; height: 100%; border-radius: 8px; border: 1.5px dashed var(--line);

@@ -51,3 +51,13 @@ describe('split expenses', () => {
     expect(normSplits([{ category_id: 'g', amount: 1 }])).toBeNull()
   })
 })
+
+describe('donut grouping', () => {
+  it('passes the grouped categories to the rest slice', async () => {
+    const { topAndOther } = await import('./budget')
+    const items = [5, 4, 3, 2, 1, 1].map((value, i) => ({ k: String(i), value }))
+    const out = topAndOther(items, 4, (sum, rest) => ({ k: `rest${rest.length}`, value: sum }))
+    expect(out).toHaveLength(5)
+    expect(out[4]).toEqual({ k: 'rest2', value: 2 })
+  })
+})
