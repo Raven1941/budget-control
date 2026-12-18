@@ -521,3 +521,11 @@ textarea.paste { width: 100%; min-height: 120px; resize: vertical; border: 1px s
 [data-look='glass'] .swipe.is-review .swipe-body { background: var(--row-review-bg); }
 [data-look='glass'] .sheet { background: var(--row-bg); }
 [data-look='glass'] :is(.field input, .field select, .budget-input, .search-input, textarea.paste) { background: color-mix(in srgb, var(--row-bg) 85%, transparent); }
+
+/* Reports: every category as a bar under the donut */
+.cat-bars { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(148,163,184,.2)); }
+.cat-bars h3 { margin: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+.cat-bar { display: flex; align-items: center; gap: 10px; }
+.cat-bar .grow { min-width: 0; }
+.cat-bar .row-between { gap: 8px; }
+.cat-bar .bar { margin: 6px 0 0; height: 6px; min-height: 6px; }

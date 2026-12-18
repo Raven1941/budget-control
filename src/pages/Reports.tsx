@@ -5,7 +5,7 @@ import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney } from '../lib/money'
 import { firstDataMonth, monthTrend, topAndOther } from '../lib/budget'
 import { catStyle } from '../lib/catStyle'
-import { Card } from '../components/ui'
+import { Card, CatIcon } from '../components/ui'
 import { Donut, Trend } from '../components/charts'
 import { MonthPicker } from '../components/MonthPicker'
 
@@ -25,6 +25,8 @@ export default function Reports() {
   const slices = topAndOther<Slice>(
     summary.categories.map((l) => ({ key: l.category?.id ?? 'none', label: catName(l.category, lang), value: l.spent, color: catStyle(l.category).color })),
     4, (sum, rest) => ({ key: 'rest', label: t('moreCats', { n: rest.length }), value: sum, color: '#94A3B8', rest }))
+  // Every category as a bar under the donut, biggest first (the longest bar = the biggest category).
+  const catBars = summary.categories.filter((l) => l.spent > 0).sort((a, b) => b.spent - a.spent)
   const pct = (v: number) => `${summary.spent > 0 ? Math.round((v / summary.spent) * 100) : 0}%`
   const trend = monthTrend(transactions, month, 6)
   const first = firstDataMonth(transactions)
@@ -78,6 +80,20 @@ export default function Reports() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+        {catBars.length > 0 && (
+          <div className="cat-bars">
+            <h3 className="muted small">{t('whereMoneyGoes')}</h3>
+            {catBars.map((l) => (
+              <div key={l.category.id} className="cat-bar">
+                <CatIcon category={l.category} size="sm" />
+                <div className="grow">
+                  <div className="row-between small"><span className="strong ellipsis">{catName(l.category, lang)}</span><span><b>{m(l.spent)}</b><span className="muted"> · {pct(l.spent)}</span></span></div>
+                  <div className="bar"><div className="bar-fill" style={{ width: `${Math.max(2, (l.spent / catBars[0].spent) * 100)}%`, background: catStyle(l.category).color }} /></div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </Card>
