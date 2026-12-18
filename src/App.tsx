@@ -18,6 +18,10 @@ import Receipts from './pages/Receipts'
 import Categories from './pages/Categories'
 import Reports from './pages/Reports'
 import Import from './pages/Import'
+import Goals from './pages/Goals'
+import Rules from './pages/Rules'
+import Alerts from './pages/Alerts'
+import { AlertsWatcher } from './components/AlertsWatcher'
 import { Login, Onboarding } from './pages/Login'
 import { makeOfflineStore } from './lib/offline'
 import { indexedKV } from './lib/kv'
@@ -31,16 +35,17 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
-  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar], ['/receipts', t('receipts'), ICONS.receipt], ['/reports', t('reports'), ICONS.chart]]
+  const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar], ['/receipts', t('receipts'), ICONS.receipt], ['/reports', t('reports'), ICONS.chart], ['/goals', t('nav_goals'), ICONS.target]]
   return (
     <div className="shell">
       <nav className="sidenav" aria-label="Main">
         <div className="brand"><img src="/favicon.svg" alt="" width={36} height={36} style={{ borderRadius: 11 }} />{t('appName')}</div>
-        {[items[0], items[1], items[5], items[6], items[2], items[7], items[3], items[4]].map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
+        {[items[0], items[1], items[5], items[6], items[2], items[8], items[7], items[3], items[4]].map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
         <Link to="/add" className="btn primary">+ {t('newTransaction')}</Link>
       </nav>
       <main className="content">
         <SyncBanner />
+        <AlertsWatcher />
         {error && <p className="error" role="alert">{t('error', { e: error })}</p>}
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -55,6 +60,9 @@ function Shell() {
           <Route path="/categories" element={<Categories />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/import" element={<Import />} />
+          <Route path="/goals" element={<Goals />} />
+          <Route path="/rules" element={<Rules />} />
+          <Route path="/alerts" element={<Alerts />} />
         </Routes>
       </main>
       {!onAdd && <nav className="tabbar" aria-label="Menu">

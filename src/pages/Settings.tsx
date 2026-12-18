@@ -11,7 +11,7 @@ import { Card, Icon, ICONS } from '../components/ui'
 import { FamilySection } from '../components/Family'
 
 export default function Settings() {
-  const { store, members, household, transactions, accounts, categories, me, budgets, rules, recurring } = useData()
+  const { store, members, household, transactions, accounts, categories, me, budgets, rules, recurring, goals } = useData()
   const { t, lang, setLang } = useI18n()
   const [theme, setThemeState] = useState<Theme>(getTheme())
   const [pw, setPw] = useState('')
@@ -29,7 +29,7 @@ export default function Settings() {
     let receipts = null
     try { receipts = await store.receipts() } catch { /* receipts not set up or offline: back up the rest */ }
     downloadText(`family-budget-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      backupJson({ household, members, accounts, categories, budgets, transactions, rules, recurring, receipts }), 'application/json')
+      backupJson({ household, members, accounts, categories, budgets, transactions, rules, recurring, receipts, goals }), 'application/json')
   }
   const exportAll = () => downloadText(`family-budget-all-${new Date().toISOString().slice(0, 10)}.csv`,
     transactionsCsv([...transactions].sort((a, b) => (a.txn_date < b.txn_date ? -1 : 1)), { accounts, categories, members, lang }))
@@ -77,9 +77,12 @@ export default function Settings() {
       <Card className="menu-list">
         <Link to="/import" className="menu-item"><Icon d={ICONS.upload} />{t('importBank')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/reports" className="menu-item"><Icon d={ICONS.chart} />{t('reports')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
+        <Link to="/goals" className="menu-item"><Icon d={ICONS.target} />{t('goals')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
+        <Link to="/alerts" className="menu-item"><Icon d={ICONS.bell} />{t('alerts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/budgets" className="menu-item"><Icon d={ICONS.pie} />{t('budgets')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/bills" className="menu-item"><Icon d={ICONS.calendar} />{t('bills')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/categories" className="menu-item"><Icon d={ICONS.grid} />{t('categoriesT')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
+        <Link to="/rules" className="menu-item"><Icon d={ICONS.sparkle} />{t('learnedCats')}<span className="chev muted small">{rules.length}</span></Link>
         <Link to="/receipts" className="menu-item"><Icon d={ICONS.receipt} />{t('receipts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/credit" className="menu-item"><Icon d={ICONS.card} />{t('creditAndDebts')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <button type="button" className="menu-item" onClick={exportAll}><Icon d={ICONS.download} />{t('exportCsv')}<span className="chev muted small">{transactions.length}</span></button>

@@ -26,6 +26,18 @@ npm run build
 ## Database updates
 Run each new file from `supabase/migrations/` once, in order, in Supabase → SQL Editor.
 - `0008_security_hardening.sql` (Dec 2026): access rules for signed-in users only, no anonymous calls to database functions, indexes on all links between tables. Safe to run twice.
+- `0009_goals_notifications.sql` (Dec 2026): savings goals, notification settings, phones registered for push, and a 15-minute timer that calls the `send-alerts` function. Safe to run twice.
+
+## Learned categories
+When you save an entry with a store name, the app remembers its category (the switch under the form is on by default) and fills it in next time. Bank text like `SOBEYS #622 BEDFORD NS` and typed `Sobeys` count as the same store. With no remembered rule, the app uses the category you picked most often for that store before. More → Learned categories lists every rule: change the category or forget it.
+
+## Savings goals
+More → Savings goals (or Goals in the side menu on a computer). Each goal has a target, an optional date and progress: typed in with Add money / Take out, or the balance of a linked savings account. With a date, the app shows how much to put aside each month.
+
+## Phone notifications
+The bell on Home lists what needs attention: bills due soon, budgets at 80% or over, large expenses. Turn on phone notifications there. On iPhone, first add the app to the Home Screen and open it from there.
+- While the app is open, it shows new alerts as phone notifications by itself.
+- For alerts while the app is closed: run migration 0009, turn on the `pg_cron` and `pg_net` extensions (Database → Extensions; run 0009 again if they were off), and deploy `supabase/functions/send-alerts` with **Verify JWT off**. No secrets to add: the push keys are made on the first run.
 
 ## Import from bank
 Activity → upload icon (or More → Import from bank):

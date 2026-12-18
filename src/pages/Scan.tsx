@@ -4,6 +4,7 @@ import { useData } from '../lib/data'
 import { useI18n, catName, type TKey } from '../lib/i18n'
 import { fmtMoney, DEFAULT_FX } from '../lib/money'
 import { todayISO } from '../lib/demoStore'
+import { ruleToLearn, suggestFor } from '../lib/learn'
 import { accountFromLast4, categoryFromHint, findMatchingTransaction, normalizeScan, prepareFile } from '../lib/receipts'
 import type { Currency, ScanResult } from '../lib/types'
 import { Card, Field, Icon, ICONS } from '../components/ui'
@@ -17,7 +18,7 @@ type Link_ = 'link' | 'new' | 'none'
 const ERRS: Record<string, TKey> = { no_key: 'errNoKey', quota: 'errQuota', not_deployed: 'errNotDeployed', bad_key: 'errBadKey' }
 
 export default function Scan() {
-  const { store, categories, accounts, transactions, refresh, me } = useData()
+  const { store, categories, accounts, transactions, refresh, me, rules } = useData()
   const { t, lang } = useI18n()
   const nav = useNavigate()
   const camRef = useRef<HTMLInputElement>(null)
@@ -74,7 +75,8 @@ export default function Scan() {
     const next = {
       merchant: r.merchant ?? '', date: r.purchase_date ?? todayISO(), time: r.purchase_time ?? '', total: r.total != null ? r.total.toFixed(2) : '',
       tax: r.tax != null ? r.tax.toFixed(2) : '', currency: (r.currency ?? accounts.find((a) => a.id === acc)?.currency ?? 'CAD') as Currency,
-      category: categoryFromHint(r.category_hint, cats) ?? '', account: acc, address: r.address ?? '', note: '',
+      // a category you chose for this store before wins over the AI's guess
+      category: (() => { const s = suggestFor(r.merchant, rules, transactions); return s && cats.some((c) => c.id === s.category_id) ? s.category_id : null })() ?? categoryFromHint(r.category_hint, cats) ?? '', account: acc, address: r.address ?? '', note: '',
     }
     setForm(next)
     // the AI gives each item a category: offer a ready split when the bill covers several
@@ -122,6 +124,8 @@ export default function Scan() {
         total: total || null, payment_method: scan.payment_method, card_last4: scan.card_last4, items: scan.items, category_id: cat?.category_id ?? (form.category || null),
         language: scan.language, note: form.note || null,
       })
+      const learn = linkMode !== 'none' && !parts ? ruleToLearn(form.merchant, form.category, rules) : null
+      if (learn) await store.addRule(learn).catch(() => {})
       await refresh()
       nav(`/receipts?id=${id}`, { replace: true })
     } catch (e) {

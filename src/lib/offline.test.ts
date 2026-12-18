@@ -55,6 +55,17 @@ describe('overlay', () => {
     const q: Queued[] = [{ qid: '1', at: '', op: { kind: 'budget', budget: { category_id: 'c', month: '2026-12-01', amount: 300 } } }]
     expect(overlay('budgets', [{ category_id: 'c', month: '2026-12-01', amount: 100 }], q)).toEqual([{ category_id: 'c', month: '2026-12-01', amount: 300 }])
   })
+  it('learned categories: change and forget', () => {
+    const q: Queued[] = [
+      { qid: '1', at: '', op: { kind: 'rule', rule: { pattern: 'sobeys', category_id: 'home' } } },
+      { qid: '2', at: '', op: { kind: 'ruleDelete', pattern: 'costco' } },
+    ]
+    expect(overlay('rules', [{ pattern: 'sobeys', category_id: 'groc' }, { pattern: 'costco', category_id: 'groc' }], q)).toEqual([{ pattern: 'sobeys', category_id: 'home' }])
+  })
+  it('savings goals are queued like other rows', () => {
+    const q: Queued[] = [{ qid: '1', at: '', op: { kind: 'update', table: 'goals', id: 'g', patch: { saved_amount: 500 } } }]
+    expect(overlay('goals', [{ id: 'g', saved_amount: 100 }], q)).toEqual([{ id: 'g', saved_amount: 500 }])
+  })
 })
 
 describe('offline store', () => {

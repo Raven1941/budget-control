@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
-import { suggestCategory } from '../lib/budget'
+import { knownMerchants, merchantKey, reviewFits, ruleToLearn, suggestFor } from '../lib/learn'
 import { todayISO } from '../lib/demoStore'
 import { isCredit } from '../lib/types'
 import type { Currency, Direction, NewTransaction } from '../lib/types'
@@ -32,7 +32,9 @@ export default function AddTransaction() {
   const [accountId, setAccountId] = useState(editing?.account_id ?? (params.get('type') ? cashAccts[0]?.id : active[0]?.id) ?? '')
   const [toAccountId, setToAccountId] = useState(editing?.to_account_id ?? params.get('to') ?? creditAccts[0]?.id ?? '')
   const [fx, setFx] = useState(editing ? String(editing.fx_rate) : '1')
-  const [remember, setRemember] = useState(false)
+  const [remember, setRemember] = useState(true)
+  // true once the person taps a category: a learned suggestion never overrides their own choice
+  const picked = useRef(!!editing)
   const [split, setSplit] = useState<SplitState | null>(editing && isSplit(editing)
     ? { lines: editing.splits!.map((p) => ({ category_id: p.category_id, amount: p.amount.toFixed(2) })), auto: null } : null)
   const [err, setErr] = useState<string | null>(null)
@@ -57,12 +59,15 @@ export default function AddTransaction() {
   const today = todayISO(), yesterday = addDaysISO(today, -1)
   const dateLabel = new Date(date + 'T12:00').toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { weekday: 'short', day: 'numeric', month: 'short', ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) })
 
-  // auto-suggest category from learned rules
+  // Learned categories: fill in the category this merchant had before (a remembered rule, else your history).
+  const suggestion = useMemo(() => (direction === 'transfer' ? null : suggestFor(merchant, rules, transactions)), [merchant, rules, transactions, direction])
+  const suggestionFits = !!suggestion && cats.some((c) => c.id === suggestion.category_id)
   useEffect(() => {
-    if (editing || !merchant) return
-    const s = suggestCategory(merchant, rules)
-    if (s) setCategoryId(s)
-  }, [merchant, rules, editing])
+    if (picked.current || !suggestion || !suggestionFits) return
+    setCategoryId(suggestion.category_id)
+  }, [suggestion, suggestionFits])
+  const merchants = useMemo(() => knownMerchants(transactions), [transactions])
+  const toLearn = direction === 'transfer' ? null : ruleToLearn(merchant, categoryId, rules)
 
   const fromList = direction === 'transfer' ? cashAccts : direction === 'income' ? cashAccts : active
 
@@ -92,7 +97,11 @@ export default function AddTransaction() {
     busy.current = true; setSaving(true); setErr(null)
     try {
       if (editing) await store.updateTransaction(editing.id, tx); else await store.addTransaction({ ...tx, id: newId.current })
-      if (remember && !splitting && merchant && categoryId) await store.addRule({ pattern: merchant.toLowerCase().trim(), category_id: categoryId })
+      if (remember && !splitting && toLearn) {
+        await store.addRule(toLearn)
+        // entries waiting in "To review" from the same store get the category too
+        for (const x of reviewFits(toLearn, transactions)) if (x.id !== editing?.id) await store.updateTransaction(x.id, { category_id: toLearn.category_id })
+      }
       await refresh()
       nav(-1)
     } catch (e2) {
@@ -114,7 +123,7 @@ export default function AddTransaction() {
       <div className="segmented" role="tablist">
         {tabs.map(([d, label]) => (
           <button key={d} type="button" role="tab" aria-selected={direction === d} className={direction === d ? 'on' : ''}
-            onClick={() => { setDirection(d); setCategoryId(''); setSplit(null); if (d !== 'expense' && account && isCredit(account.kind)) setAccountId(cashAccts[0]?.id ?? '') }}>{label}</button>
+            onClick={() => { setDirection(d); setCategoryId(''); picked.current = false; setSplit(null); if (d !== 'expense' && account && isCredit(account.kind)) setAccountId(cashAccts[0]?.id ?? '') }}>{label}</button>
         ))}
       </div>
       <label className="amount-input">
@@ -122,7 +131,10 @@ export default function AddTransaction() {
         <input inputMode="decimal" enterKeyHint="next" autoFocus={!editing} value={amount} onChange={(e) => { setAmount(e.target.value); if (split) setSplit(rebalance(parseAmount(e.target.value), split)) }} placeholder="0.00" />
       </label>
       {direction !== 'transfer' && (
-        <Field label={t('merchant')}><input value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Sobeys" /></Field>
+        <Field label={t('merchant')}>
+          <input value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Sobeys" list="known-merchants" autoComplete="off" />
+          <datalist id="known-merchants">{merchants.map((m) => <option key={m} value={m} />)}</datalist>
+        </Field>
       )}
       {splitting && (
         <SplitEditor total={total} currency={currency} state={split} onChange={setSplit} categories={cats}
@@ -131,9 +143,12 @@ export default function AddTransaction() {
       {direction !== 'transfer' && !splitting && (
         <div className="field">
           <span>{t('category')}</span>
+          {suggestion && suggestionFits && categoryId === suggestion.category_id && (
+            <span className="learn-hint"><Icon d={ICONS.sparkle} size={14} />{suggestion.from === 'rule' ? t('learnedRule', { m: suggestion.pattern }) : t('learnedFrom', { n: suggestion.uses })}</span>
+          )}
           <div className="cat-grid" role="radiogroup" aria-label={t('category')}>
             {cats.map((c) => (
-              <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} className={`cat-tile ${categoryId === c.id ? 'on' : ''}`} onClick={() => setCategoryId(c.id)}>
+              <button key={c.id} type="button" role="radio" aria-checked={categoryId === c.id} className={`cat-tile ${categoryId === c.id ? 'on' : ''}`} onClick={() => { picked.current = true; setCategoryId(c.id) }}>
                 <CatIcon category={c} size="sm" /><span>{catName(c, lang)}</span>
               </button>
             ))}
@@ -170,8 +185,8 @@ export default function AddTransaction() {
         <Field label={`${t('fxRate')} (1 ${currency} = ? CAD)`}><input inputMode="decimal" value={fx} onChange={(e) => setFx(e.target.value)} /></Field>
       )}
       {direction === 'expense' && account && isCredit(account.kind) && <p className="note">{t('creditRule')}</p>}
-      {direction !== 'transfer' && !splitting && merchant && categoryId && (
-        <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('alwaysCategory', { m: merchant })}</label>
+      {!splitting && toLearn && (
+        <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('alwaysCategory', { m: merchantKey(merchant) })}</label>
       )}
       {err && <p className="error" role="alert">{err}</p>}
       <div className="sticky-save">

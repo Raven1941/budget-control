@@ -116,6 +116,23 @@ export interface Recurring {
 }
 export type NewRecurring = Omit<Recurring, 'id'>
 
+/** A savings goal: a vacation, an emergency fund... Needs migration 0009. */
+export interface Goal {
+  id: string
+  name: string
+  icon: string | null       // emoji
+  color: string | null
+  target_amount: number
+  /** Money put aside so far (used when no account is linked). */
+  saved_amount: number
+  /** Optional savings account: its balance is the progress. */
+  account_id: string | null
+  target_date: string | null // YYYY-MM-DD
+  archived: boolean
+  sort: number
+}
+export type NewGoal = Omit<Goal, 'id'>
+
 export interface Invite {
   id: string
   code: string

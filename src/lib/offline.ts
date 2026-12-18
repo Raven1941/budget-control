@@ -1,6 +1,6 @@
 import type { DataStore, Rule } from './store'
 import type { KV } from './kv'
-import type { Account, Budget, Category, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, Goal, Recurring, Transaction } from './types'
 
 /*
  * Offline layer around the Supabase store.
@@ -11,13 +11,14 @@ import type { Account, Budget, Category, Recurring, Transaction } from './types'
  *    So a retry after a lost answer, or a second tap, can never create a duplicate.
  */
 
-export type Table = 'transactions' | 'recurring' | 'accounts' | 'categories'
+export type Table = 'transactions' | 'recurring' | 'accounts' | 'categories' | 'goals'
 export type Op =
   | { kind: 'add'; table: Table; id: string; row: Record<string, unknown> }
   | { kind: 'update'; table: Table; id: string; patch: Record<string, unknown> }
   | { kind: 'delete'; table: Table; id: string }
   | { kind: 'budget'; budget: Budget }
   | { kind: 'rule'; rule: Rule }
+  | { kind: 'ruleDelete'; pattern: string }
   | { kind: 'lang'; lang: 'en' | 'ru' }
 export interface Queued { qid: string; at: string; op: Op }
 
@@ -59,13 +60,14 @@ export function overlay<T>(key: string, value: T, queue: Queued[]): T {
   if (key === 'rules') {
     const list = [...(value as Rule[])]
     for (const { op } of queue) {
+      if (op.kind === 'ruleDelete') { const j = list.findIndex((r) => r.pattern === op.pattern); if (j >= 0) list.splice(j, 1); continue }
       if (op.kind !== 'rule') continue
       const i = list.findIndex((r) => r.pattern === op.rule.pattern)
       if (i >= 0) list[i] = { ...op.rule }; else list.push({ ...op.rule })
     }
     return list as T
   }
-  if (!['transactions', 'recurring', 'accounts', 'categories'].includes(key)) return value
+  if (!['transactions', 'recurring', 'accounts', 'categories', 'goals'].includes(key)) return value
   let list = [...(value as { id: string }[])]
   for (const { op } of queue) {
     if (op.kind === 'add' && op.table === key) list = [...list.filter((x) => x.id !== op.id), { ...op.row, id: op.id } as { id: string }]
@@ -119,25 +121,29 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
         if (op.table === 'transactions') return inner.addTransaction({ ...(op.row as unknown as Transaction), id: op.id })
         if (op.table === 'recurring') return inner.addRecurring({ ...(op.row as unknown as Recurring), id: op.id })
         if (op.table === 'accounts') return inner.addAccount({ ...(op.row as unknown as Account), id: op.id })
+        if (op.table === 'goals') return inner.addGoal({ ...(op.row as unknown as Goal), id: op.id })
         await inner.addCategory({ ...(op.row as unknown as Category), id: op.id }); return
       case 'update':
         if (op.table === 'transactions') return inner.updateTransaction(op.id, op.patch)
         if (op.table === 'recurring') return inner.updateRecurring(op.id, op.patch)
         if (op.table === 'accounts') return inner.updateAccount(op.id, op.patch)
+        if (op.table === 'goals') return inner.updateGoal(op.id, op.patch)
         return inner.updateCategory(op.id, op.patch)
       case 'delete':
         if (op.table === 'transactions') return inner.deleteTransaction(op.id)
         if (op.table === 'recurring') return inner.deleteRecurring(op.id)
+        if (op.table === 'goals') return inner.deleteGoal(op.id)
         throw new Error('unsupported')
       case 'budget': return inner.setBudget(op.budget)
       case 'rule': return inner.addRule(op.rule)
+      case 'ruleDelete': return inner.deleteRule(op.pattern)
       case 'lang': return inner.setLanguage(op.lang)
     }
   }
 
   /** Keep the phone copy in step once a change is on the server, so it still shows if the connection drops before the next reload. */
   async function applyToCache(q: Queued) {
-    const key = q.op.kind === 'budget' ? 'budgets' : q.op.kind === 'rule' ? 'rules' : q.op.kind === 'lang' ? null : q.op.table
+    const key = q.op.kind === 'budget' ? 'budgets' : q.op.kind === 'rule' || q.op.kind === 'ruleDelete' ? 'rules' : q.op.kind === 'lang' ? null : q.op.table
     if (!key) return
     const cached = await kv.get<unknown>(k('c:' + key))
     if (cached != null) await kv.set(k('c:' + key), overlay(key, cached, [q]))
@@ -233,6 +239,7 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
   return {
     mode: inner.mode,
     sync,
+    push: inner.push,
     household: () => read('household', inner.household),
     members: () => read('members', inner.members),
     me: () => read('me', inner.me),
@@ -244,6 +251,7 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
     recurring: () => read('recurring', inner.recurring),
     joinRequests: () => read('joinRequests', inner.joinRequests),
     receipts: () => read('receipts', inner.receipts),
+    goals: () => read('goals', inner.goals),
 
     addTransaction: async (t) => { const id = t.id ?? newId(); await write({ kind: 'add', table: 'transactions', id, row: { ...t, id } }) },
     updateTransaction: (id, p) => write({ kind: 'update', table: 'transactions', id, patch: p }),
@@ -257,6 +265,10 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
     updateCategory: (id, p) => write({ kind: 'update', table: 'categories', id, patch: p }),
     setBudget: (b) => write({ kind: 'budget', budget: { category_id: b.category_id, month: b.month, amount: b.amount } }),
     addRule: (r) => write({ kind: 'rule', rule: r }),
+    deleteRule: (pattern) => write({ kind: 'ruleDelete', pattern }),
+    addGoal: async (g) => { const id = g.id ?? newId(); await write({ kind: 'add', table: 'goals', id, row: { ...g, id } }) },
+    updateGoal: (id, p) => write({ kind: 'update', table: 'goals', id, patch: p }),
+    deleteGoal: (id) => write({ kind: 'delete', table: 'goals', id }),
     setLanguage: (lang) => write({ kind: 'lang', lang }),
 
     deleteAccount: needsNet(inner.deleteAccount),

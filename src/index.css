@@ -417,6 +417,37 @@ textarea.paste { width: 100%; min-height: 120px; resize: vertical; border: 1px s
 .import-row input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--teal); flex: none; }
 .import-row.off { opacity: .55; }
 
+/* ---- savings goals ---- */
+.goal-card { display: flex; flex-direction: column; gap: 6px; }
+.goal-head { display: flex; align-items: center; gap: 12px; }
+.goal-ico { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
+.goal-card.compact .goal-ico { width: 36px; height: 36px; font-size: 18px; border-radius: 12px; }
+.goal-pct { font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+.card .goal-bar { height: 10px; margin: 4px 0 2px; }
+.goal-actions, .goal-move { margin-top: 4px; }
+.icon-btn.sm-btn { width: 36px; height: 36px; border-radius: 12px; }
+.goals-mini { display: flex; flex-direction: column; gap: 14px; }
+.goals-mini .goal-card, [data-look='glass'] .goals-mini .goal-card { padding: 0; box-shadow: none; border: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---- notifications ---- */
+.bell { position: relative; }
+.bell-dot { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg); }
+.head-actions { display: flex; align-items: center; gap: 10px; }
+.alert-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); color: inherit; }
+.alert-row:first-of-type { border-top: 0; }
+.alert-ico { width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+.alert-ico.bill { background: var(--blue-soft); color: var(--blue); }
+.alert-ico.budget_warn { background: var(--amber-soft); color: var(--amber); }
+.alert-ico.budget_over { background: var(--red-soft); color: var(--red); }
+.alert-ico.large { background: var(--purple-soft); color: var(--purple); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 14px; }
+.switch-row + .switch-row { border-top: 1px solid var(--line); }
+.switch-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--teal); flex: none; }
+.switch-row .num { width: 96px; min-height: 40px; }
+
+/* ---- learned categories ---- */
+.learn-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--teal-ink); background: var(--teal-soft); border-radius: 999px; padding: 4px 10px; align-self: flex-start; }
+.rule-row select { min-height: 40px; max-width: 46%; border: 1px solid var(--input-line); border-radius: 12px; background: var(--input); color: var(--ink); padding: 0 10px; font-size: 14px; }
 /* =====================================================================
    Ocean Glass look (default). Settings > Appearance > Style can switch
    back to the classic teal look, which removes data-look='glass'.
