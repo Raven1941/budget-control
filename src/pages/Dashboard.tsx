@@ -9,9 +9,12 @@ import { upcoming, addDaysISO } from '../lib/recurring'
 import { useRelDate } from '../lib/useRelDate'
 import { Bar, BudgetHint, Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { MonthPicker } from '../components/MonthPicker'
+import { useAlerts } from '../lib/useAlerts'
+import { GoalCard } from './Goals'
 
 export default function Dashboard() {
-  const { summary, transactions, categories, household, accounts, me, month, recurring, joinRequests } = useData()
+  const { summary, transactions, categories, household, accounts, me, month, recurring, joinRequests, goals } = useData()
+  const alerts = useAlerts()
   const { t, lang } = useI18n()
   const rel = useRelDate()
   if (!summary) return null
@@ -42,7 +45,12 @@ export default function Dashboard() {
           <div className="eyebrow">{firstName ? t('hello', { n: firstName }) : household?.name}</div>
           <MonthPicker />
         </div>
-        <Link to="/settings" className="avatar" aria-label={t('settings')}>{(firstName ?? household?.name ?? '?').charAt(0).toUpperCase()}</Link>
+        <div className="head-actions">
+          <Link to="/alerts" className="icon-btn bell" aria-label={`${t('alerts')}${alerts.length ? ` (${alerts.length})` : ''}`}>
+            <Icon d={ICONS.bell} size={20} />{alerts.length > 0 && <span className="bell-dot">{alerts.length > 9 ? '9+' : alerts.length}</span>}
+          </Link>
+          <Link to="/settings" className="avatar" aria-label={t('settings')}>{(firstName ?? household?.name ?? '?').charAt(0).toUpperCase()}</Link>
+        </div>
       </header>
 
       <div className="hero">
@@ -113,6 +121,13 @@ export default function Dashboard() {
         ))}
         <Link to="/reports" className="see-reports small strong"><Icon d={ICONS.chart} size={16} />{t('seeReports')}</Link>
       </Card>
+
+      {goals.some((g) => !g.archived) && (
+        <Card>
+          <div className="row-between"><h2>{t('goals')}</h2><Link to="/goals" className="small strong">{t('seeAll')}</Link></div>
+          <div className="goals-mini">{goals.filter((g) => !g.archived).slice(0, 2).map((g) => <GoalCard key={g.id} goal={g} compact />)}</div>
+        </Card>
+      )}
 
       <Card className="list-card">
         <div className="row-between" style={{ paddingTop: 14 }}><h2>{t('recent')}</h2><Link to="/activity" className="small strong">{t('seeAll')}</Link></div>

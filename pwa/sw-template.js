@@ -59,3 +59,26 @@ self.addEventListener('fetch', (e) => {
     return res
   })))
 })
+
+// ---- Notifications ----
+// Push from the server (send-alerts): { title, body, url, tag }
+self.addEventListener('push', (e) => {
+  let d = {}
+  try { d = e.data ? e.data.json() : {} } catch { d = { title: 'Family Budget', body: e.data ? e.data.text() : '' } }
+  e.waitUntil(self.registration.showNotification(d.title || 'Family Budget', {
+    body: d.body || '', tag: d.tag, icon: '/icon-192.png', badge: '/icon-192.png', data: { url: d.url || '/' },
+  }))
+})
+
+// Tap on a notification: open the app on the right screen (or bring the open app to the front).
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const path = (e.notification.data && e.notification.data.url) || '/'
+  const target = self.location.origin + '/#' + path
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) {
+      if (c.url.startsWith(self.location.origin)) { c.navigate(target).catch(() => {}); return c.focus() }
+    }
+    return self.clients.openWindow(target)
+  }))
+})

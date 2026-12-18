@@ -1,12 +1,12 @@
 import type { DataStore, Rule } from './store'
-import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
+import type { Goal, Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
 import { firstOnOrAfter } from './recurring'
 import { monthStart, toISODate, addMonths } from './money'
 
 /* Demo data kept in the browser (localStorage) so the app can be tried before Supabase is connected. */
 
 const KEY = 'family-budget-demo-v1'
-interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[]; invites?: Invite[]; requests?: JoinRequest[]; receipts?: Receipt[] }
+interface DB { household: Household; members: Member[]; accounts: Account[]; categories: Category[]; budgets: Budget[]; transactions: Transaction[]; rules: Rule[]; recurring?: Recurring[]; invites?: Invite[]; requests?: JoinRequest[]; receipts?: Receipt[]; goals?: Goal[] }
 
 const uid = () => crypto.randomUUID()
 
@@ -87,6 +87,14 @@ function demoRecurring(m: string): Recurring[] {
   ]
 }
 
+function demoGoals(): Goal[] {
+  const y = new Date().getFullYear()
+  return [
+    { id: 'g-emergency', name: 'Emergency fund', icon: '🛟', color: '#0EA5A4', target_amount: 6000, saved_amount: 2350, account_id: null, target_date: `${y + 1}-06-30`, archived: false, sort: 1 },
+    { id: 'g-trip', name: 'Summer trip', icon: '✈️', color: '#6366F1', target_amount: 3000, saved_amount: 900, account_id: null, target_date: `${y + 1}-07-01`, archived: false, sort: 2 },
+  ]
+}
+
 function load(): DB {
   const raw = localStorage.getItem(KEY)
   if (raw) return JSON.parse(raw) as DB
@@ -131,6 +139,11 @@ export const demoStore: DataStore = {
   deleteTransaction: (id) => mut((db) => { db.transactions = db.transactions.filter((t) => t.id !== id) }),
   rules: async () => load().rules,
   addRule: (r) => mut((db) => { db.rules = [...db.rules.filter((x) => x.pattern !== r.pattern), r] }),
+  deleteRule: (pattern) => mut((db) => { db.rules = db.rules.filter((x) => x.pattern !== pattern) }),
+  goals: async () => load().goals ?? demoGoals(),
+  addGoal: (g) => mut((db) => { db.goals = [...(db.goals ?? demoGoals()), { ...g, id: g.id ?? uid() }] }),
+  updateGoal: (id, p) => mut((db) => { db.goals = (db.goals ?? demoGoals()).map((g) => (g.id === id ? { ...g, ...p } : g)) }),
+  deleteGoal: (id) => mut((db) => { db.goals = (db.goals ?? demoGoals()).filter((g) => g.id !== id) }),
   setLanguage: (lang) => mut((db) => { db.members[0].language = lang }),
   recurring: async () => load().recurring ?? [],
   addRecurring: (x) => mut((db) => { db.recurring = [...(db.recurring ?? []), { ...x, id: x.id ?? uid() }] }),

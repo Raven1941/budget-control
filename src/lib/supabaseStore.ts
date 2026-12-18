@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { DataStore } from './store'
+import type { DataStore, PushApi, PushPrefs } from './store'
 import { normalizeScan } from './receipts'
 import { normSplits } from './split'
-import type { Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
+import type { Goal, Account, Budget, Category, Household, Invite, JoinRequest, Member, Receipt, Recurring, Transaction } from './types'
 
 // The project URL and the publishable (anon) key are public by design: they ship to every browser,
 // and Row Level Security in the database protects the data. They are kept here as defaults so the
@@ -41,6 +41,12 @@ function txRow<T extends { splits?: unknown }>(t: T): T {
 /** Like ok(), but a missing `splits` column means migration 0007 has not been run. */
 function txOk<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error && /splits/i.test(r.error.message) && MISSING.test(r.error.message)) throw new Error('needs_migration_7')
+  return ok(r)
+}
+
+/** Like ok(), but a missing goals table means migration 0009 has not been run. */
+function goalOk<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error && MISSING.test(r.error.message)) throw new Error('needs_migration_9')
   return ok(r)
 }
 
@@ -83,8 +89,40 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
   })
   const normTx = (t: Record<string, unknown>): Transaction => ({ ...(t as unknown as Transaction), amount: Number(t.amount), fx_rate: Number(t.fx_rate), splits: normSplits(t.splits) })
 
+  const invokeAlerts = async <T,>(body: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await sb.functions.invoke('send-alerts', { body })
+    if (!error) return data as T
+    let code = 'not_deployed'
+    const ctx = (error as { context?: Response }).context
+    if (ctx && typeof ctx.json === 'function') { try { code = (await ctx.json()).error ?? code } catch { /* keep */ } }
+    throw new Error(code)
+  }
+  const prefsRow = async (p: PushPrefs, lang: 'en' | 'ru') => ({
+    user_id: await userId(), household_id: await householdId(), bills: p.bills, bill_days: p.billDays, budgets: p.budgets,
+    large: p.large, large_amount: p.largeAmount, lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Halifax', updated_at: new Date().toISOString(),
+  })
+  const push: PushApi = {
+    publicKey: async () => {
+      const r = await sb.rpc('push_public_key')
+      if (r.error && MISSING.test(r.error.message)) throw new Error('needs_migration_9')
+      if (!r.error && typeof r.data === 'string' && r.data) return r.data
+      return (await invokeAlerts<{ publicKey: string }>({ action: 'init' })).publicKey
+    },
+    save: async (s, p, lang) => {
+      goalOk(await sb.from('notify_prefs').upsert(await prefsRow(p, lang), { onConflict: 'user_id' }))
+      goalOk(await sb.from('push_subscriptions').upsert({
+        user_id: await userId(), household_id: await householdId(), endpoint: s.endpoint, p256dh: s.keys?.p256dh, auth: s.keys?.auth,
+        user_agent: navigator.userAgent.slice(0, 200),
+      }, { onConflict: 'endpoint' }))
+    },
+    savePrefs: async (p, lang) => { goalOk(await sb.from('notify_prefs').upsert(await prefsRow(p, lang), { onConflict: 'user_id' })) },
+    remove: async (endpoint) => { ok(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint)) },
+    test: () => invokeAlerts({ action: 'test' }),
+  }
+
   return {
     mode: 'supabase',
+    push,
     household: async () => ok(await sb.from('households').select('*').eq('id', await householdId()).single()) as Household,
     members: async () => ok(await sb.from('household_members').select('user_id,display_name,role,language').eq('household_id', await householdId())) as Member[],
     me: async () => {
@@ -129,6 +167,15 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     deleteTransaction: async (id) => { ok(await sb.from('transactions').delete().eq('id', id)) },
     rules: async () => ok(await sb.from('category_rules').select('pattern,category_id').eq('household_id', await householdId())) as { pattern: string; category_id: string }[],
     addRule: async (r) => { ok(await sb.from('category_rules').upsert({ ...r, household_id: await householdId() }, { onConflict: 'household_id,pattern' })) },
+    deleteRule: async (pattern) => { ok(await sb.from('category_rules').delete().eq('household_id', await householdId()).eq('pattern', pattern)) },
+    goals: async () => {
+      const r = await sb.from('goals').select('*').eq('household_id', await householdId()).order('sort').order('created_at')
+      if (r.error) { if (MISSING.test(r.error.message)) return null; throw new Error(r.error.message) }
+      return (r.data as Record<string, unknown>[]).map((g) => ({ ...(g as unknown as Goal), target_amount: Number(g.target_amount), saved_amount: Number(g.saved_amount) }))
+    },
+    addGoal: async (g) => { goalOk(await sb.from('goals').upsert({ ...g, household_id: await householdId() }, ONCE)) },
+    updateGoal: async (id, p) => { goalOk(await sb.from('goals').update(p).eq('id', id)) },
+    deleteGoal: async (id) => { ok(await sb.from('goals').delete().eq('id', id)) },
     recurring: async () => {
       const r = await sb.from('recurring').select('*').eq('household_id', await householdId()).order('next_date')
       if (r.error) {

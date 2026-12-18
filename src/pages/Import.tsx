@@ -4,7 +4,7 @@ import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney, DEFAULT_FX } from '../lib/money'
 import { todayISO } from '../lib/demoStore'
-import { suggestCategory } from '../lib/budget'
+import { suggestCategory } from '../lib/learn'
 import { findExisting, idFromRef, parseAlerts, parseStatementCsv, type ImportRow } from '../lib/bankImport'
 import { Card, CatIcon, Field, Icon, ICONS } from '../components/ui'
 
@@ -36,7 +36,7 @@ export default function Import() {
       const hit = row.isPayment ? null : findExisting(row, aId, transactions, taken)
       if (hit) taken.add(hit.tx.id)
       const state: Line['state'] = row.isPayment ? 'payment' : hit ? 'dup' : 'new'
-      const categoryId = row.direction === 'expense' ? suggestCategory(row.merchant, rules) : null
+      const categoryId = row.direction === 'expense' ? suggestCategory(row.merchant, rules, transactions) : null
       return { row, accountId: aId, categoryId, state, on: state === 'new' && offs[i] !== false }
     })
   }, [rows, active, accountId, transactions, rules, offs])

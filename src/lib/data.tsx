@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DataStore, Rule } from './store'
-import type { Account, Budget, Category, Household, JoinRequest, Member, Recurring, Transaction } from './types'
+import type { Account, Budget, Category, Goal, Household, JoinRequest, Member, Recurring, Transaction } from './types'
 import { summarizeMonth, type MonthSummary } from './budget'
 import { monthStart } from './money'
 import { todayISO } from './demoStore'
@@ -18,6 +18,9 @@ interface State {
   rules: Rule[]
   recurring: Recurring[]
   recurringReady: boolean
+  goals: Goal[]
+  /** false until migration 0009 is run */
+  goalsReady: boolean
   joinRequests: JoinRequest[]
   month: string
   setMonth: (m: string) => void
@@ -34,7 +37,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [s, setS] = useState({
     household: null as Household | null, me: null as Member | null, members: [] as Member[], accounts: [] as Account[],
     categories: [] as Category[], budgets: [] as Budget[], transactions: [] as Transaction[], rules: [] as Rule[],
-    recurring: [] as Recurring[], recurringReady: true, joinRequests: [] as JoinRequest[],
+    recurring: [] as Recurring[], recurringReady: true, goals: [] as Goal[], goalsReady: true, joinRequests: [] as JoinRequest[],
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,12 +45,12 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
 
   const refresh = useCallback(async () => {
     try {
-      const [household, me, members, accounts, categories, budgets, transactions, rules, rec] = await Promise.all([
+      const [household, me, members, accounts, categories, budgets, transactions, rules, rec, goals] = await Promise.all([
         store.household(), store.me(), store.members(), store.accounts(), store.categories(), store.budgets(), store.transactions(), store.rules(),
-        store.recurring().catch(() => null),
+        store.recurring().catch(() => null), store.goals().catch(() => null),
       ])
       const joinRequests = me?.role === 'owner' ? (await store.joinRequests().catch(() => null)) ?? [] : []
-      setS({ household, me, members, accounts, categories, budgets, transactions, rules, recurring: rec ?? [], recurringReady: rec !== null, joinRequests })
+      setS({ household, me, members, accounts, categories, budgets, transactions, rules, recurring: rec ?? [], recurringReady: rec !== null, goals: goals ?? [], goalsReady: goals !== null, joinRequests })
       setError(null)
     } catch (e) {
       setError((e as Error).message)
