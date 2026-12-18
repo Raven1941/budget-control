@@ -7,7 +7,7 @@ import { isCredit } from '../lib/types'
 import type { Transaction } from '../lib/types'
 import { Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { transactionsCsv, downloadText } from '../lib/csv'
-import { isSplit, txParts } from '../lib/split'
+import { amountIn, isSplit, txParts } from '../lib/split'
 import { SwipeRow } from '../components/SwipeRow'
 import { TxSheet } from '../components/TxSheet'
 import { useUndoDelete } from '../lib/useUndoDelete'
@@ -46,8 +46,11 @@ export default function Activity() {
       .filter((x) => !monthOnly || x.txn_date.slice(0, 7) === month.slice(0, 7))
       .sort((a, b) => (a.txn_date < b.txn_date ? 1 : a.txn_date > b.txn_date ? -1 : 0))
   }, [transactions, pending, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
-  const outSum = rows.filter((x) => x.direction === 'expense').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0)
-  const inSum = rows.filter((x) => x.direction === 'income').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0)
+  // With a category filter, a split bill counts only that category's share.
+  const shown = (x: Transaction) => amountIn(x, catF)
+  const sumOf = (list: Transaction[], dir: Transaction['direction']) => list.filter((x) => x.direction === dir).reduce((s, x) => s + shown(x) * (x.fx_rate || 1), 0)
+  const outSum = sumOf(rows, 'expense')
+  const inSum = sumOf(rows, 'income')
   const activeFilters = [catF, accF, memF].filter(Boolean).length + (monthOnly ? 1 : 0)
   const exportCsv = () => downloadText(`family-budget-${new Date().toISOString().slice(0, 10)}.csv`, transactionsCsv(rows, { accounts, categories, members, lang }))
 
@@ -104,14 +107,14 @@ export default function Activity() {
       {rows.length === 0 && <Card><div className="empty"><div className="big">🔍</div>{transactions.length ? t('noResults') : t('noTxYet')}</div></Card>}
       {[...groups.entries()].map(([date, list]) => (
         <div key={date}>
-          <div className="day-label"><span>{fmtDate(date)}</span><span>{(() => { const d = list.filter((x) => x.direction === 'expense').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0); return d > 0 ? `−${fmtMoney(d, lang)}` : '' })()}</span></div>
+          <div className="day-label"><span>{fmtDate(date)}</span><span>{(() => { const d = sumOf(list, 'expense'); return d > 0 ? `−${fmtMoney(d, lang)}` : '' })()}</span></div>
           <Card className="list-card">
             {list.map((x) => {
               const acc = accById.get(x.account_id)
               const to = x.to_account_id ? accById.get(x.to_account_id) : null
               return (
                 <SwipeRow key={x.id} className={x.status === 'review' ? 'is-review' : ''} onOpen={() => setOpenId(x.id)} onDelete={() => remove(x.id)} deleteLabel={t('delete')} disabled={!canEdit}>
-                  <CatIcon category={x.direction === 'transfer' ? null : catById.get(x.category_id ?? '')} />
+                  <CatIcon category={x.direction === 'transfer' ? null : catById.get((catF && isSplit(x) ? catF : x.category_id) ?? '')} />
                   <div className="grow">
                     <div className="strong ellipsis">{x.merchant || (to ? `→ ${to.name}` : catName(catById.get(x.category_id ?? ''), lang))}</div>
                     <div className="muted small">
@@ -134,7 +137,8 @@ export default function Activity() {
                     )}
                   </div>
                   <div className="col-end">
-                    <div className={`amt ${x.direction}`}>{x.direction === 'income' ? '+' : x.direction === 'expense' ? '−' : ''}{fmtMoney(x.amount, lang, x.currency)}</div>
+                    <div className={`amt ${x.direction}`}>{x.direction === 'income' ? '+' : x.direction === 'expense' ? '−' : ''}{fmtMoney(shown(x), lang, x.currency)}</div>
+                    {shown(x) !== x.amount && <div className="muted small">{t('ofTotal', { x: fmtMoney(x.amount, lang, x.currency) })}</div>}
                   </div>
                 </SwipeRow>
               )

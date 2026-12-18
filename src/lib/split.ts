@@ -16,6 +16,16 @@ export function txParts(t: Pick<Transaction, 'amount' | 'category_id' | 'splits'
 
 export const isSplit = (t: Pick<Transaction, 'splits'>) => !!t.splits && t.splits.length > 1
 
+/**
+ * How much of a transaction belongs to one category (in its own currency).
+ * No category given = the full amount. Used when the list is filtered by category,
+ * so a split bill counts only its share (e.g. 1.04 of a 302.64 Costco bill), not the whole bill.
+ */
+export function amountIn(t: Pick<Transaction, 'amount' | 'category_id' | 'splits'>, categoryId?: string | null): number {
+  if (!categoryId) return t.amount
+  return round2(txParts(t).filter((p) => p.category_id === categoryId).reduce((s, p) => s + p.amount, 0))
+}
+
 /** Line being edited in the form: amount is still text. */
 export interface SplitLine { category_id: string; amount: string }
 

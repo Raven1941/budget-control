@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { txParts, remaining, finishSplit, splitFields, splitFromItems, normSplits } from './split'
+import { txParts, amountIn, remaining, finishSplit, splitFields, splitFromItems, normSplits } from './split'
 import type { Category } from './types'
 
 const cat = (id: string, en: string, ru = en): Category => ({ id, name_en: en, name_ru: ru, kind: 'expense', sort: 1, archived: false })
 const cats = [cat('g', 'Groceries', 'Продукты'), cat('h', 'Household', 'Для дома'), cat('a', 'Alcohol')]
 
 describe('split expenses', () => {
+  it('counts only the filtered category share of a split bill', () => {
+    const costco = { amount: 302.64, category_id: 'g', splits: [{ category_id: 'g', amount: 236.03 }, { category_id: 'h', amount: 35.39 }, { category_id: 'a', amount: 30.18 }, { category_id: 'o', amount: 1.04 }] }
+    expect(amountIn(costco, 'o')).toBe(1.04)
+    expect(amountIn(costco, 'g')).toBe(236.03)
+    expect(amountIn(costco, '')).toBe(302.64)
+    expect(amountIn({ amount: 10, category_id: 'g', splits: null }, 'g')).toBe(10)
+    expect(amountIn({ amount: 10, category_id: 'g', splits: null }, 'h')).toBe(0)
+  })
   it('a normal transaction is one part', () => {
     expect(txParts({ amount: 10, category_id: 'g', splits: null })).toEqual([{ category_id: 'g', amount: 10 }])
     expect(txParts({ amount: 10, category_id: null })).toEqual([])
