@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
@@ -8,6 +8,9 @@ import type { Transaction } from '../lib/types'
 import { Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { transactionsCsv, downloadText } from '../lib/csv'
 import { isSplit, txParts } from '../lib/split'
+import { SwipeRow } from '../components/SwipeRow'
+import { TxSheet } from '../components/TxSheet'
+import { useUndoDelete } from '../lib/useUndoDelete'
 
 type Filter = 'all' | 'review' | 'credit' | 'income'
 
@@ -26,10 +29,13 @@ export default function Activity() {
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const memberName = (id: string | null) => members.find((x) => x.user_id === id)?.display_name ?? ''
   const canEdit = me?.role !== 'viewer'
+  const [openId, setOpenId] = useState<string | null>(null)
+  const { pending, remove, undo } = useUndoDelete(useCallback(async (id: string) => { await store.deleteTransaction(id); await refresh() }, [store, refresh]))
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return [...transactions]
+      .filter((x) => x.id !== pending)
       .filter((x) => filter === 'all'
         || (filter === 'review' && x.status === 'review')
         || (filter === 'credit' && isCredit(accById.get(x.account_id)?.kind ?? 'cash') && x.direction === 'expense')
@@ -39,7 +45,7 @@ export default function Activity() {
       .filter((x) => (!catF || txParts(x).some((p) => p.category_id === catF)) && (!accF || x.account_id === accF || x.to_account_id === accF) && (!memF || x.member_user_id === memF))
       .filter((x) => !monthOnly || x.txn_date.slice(0, 7) === month.slice(0, 7))
       .sort((a, b) => (a.txn_date < b.txn_date ? 1 : a.txn_date > b.txn_date ? -1 : 0))
-  }, [transactions, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
+  }, [transactions, pending, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
   const outSum = rows.filter((x) => x.direction === 'expense').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0)
   const inSum = rows.filter((x) => x.direction === 'income').reduce((s, x) => s + x.amount * (x.fx_rate || 1), 0)
   const activeFilters = [catF, accF, memF].filter(Boolean).length + (monthOnly ? 1 : 0)
@@ -49,7 +55,6 @@ export default function Activity() {
   for (const r of rows) groups.set(r.txn_date, [...(groups.get(r.txn_date) ?? []), r])
 
   const confirm = async (x: Transaction) => { await store.updateTransaction(x.id, { status: 'confirmed' }); await refresh() }
-  const remove = async (x: Transaction) => { await store.deleteTransaction(x.id); await refresh() }
   const fmtDate = (d: string) => new Date(d + 'T12:00').toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { weekday: 'short', day: 'numeric', month: 'short' })
 
   const chips: [Filter, string][] = [['all', t('all')], ['review', `${t('toReview')} · ${transactions.filter((x) => x.status === 'review').length}`], ['credit', t('credit')], ['income', t('incomeF')]]
@@ -59,6 +64,7 @@ export default function Activity() {
       <header className="page-head">
         <h1>{t('transactions')}</h1>
         <div className="row-actions" style={{ marginTop: 0 }}>
+          {canEdit && <Link to="/import" className="icon-btn" aria-label={t('importBank')} title={t('importBank')}><Icon d={ICONS.upload} /></Link>}
           <button type="button" className="icon-btn" aria-label={t('exportCsv')} title={t('exportCsv')} onClick={exportCsv}><Icon d={ICONS.download} /></button>
           {canEdit && <Link to="/add" className="icon-btn primary" aria-label={t('newTransaction')}><Icon d={ICONS.plus} /></Link>}
         </div>
@@ -104,7 +110,7 @@ export default function Activity() {
               const acc = accById.get(x.account_id)
               const to = x.to_account_id ? accById.get(x.to_account_id) : null
               return (
-                <div key={x.id} className={`tx-row ${x.status === 'review' ? 'is-review' : ''}`}>
+                <SwipeRow key={x.id} className={x.status === 'review' ? 'is-review' : ''} onOpen={() => setOpenId(x.id)} onDelete={() => remove(x.id)} deleteLabel={t('delete')} disabled={!canEdit}>
                   <CatIcon category={x.direction === 'transfer' ? null : catById.get(x.category_id ?? '')} />
                   <div className="grow">
                     <div className="strong ellipsis">{x.merchant || (to ? `→ ${to.name}` : catName(catById.get(x.category_id ?? ''), lang))}</div>
@@ -121,7 +127,7 @@ export default function Activity() {
                       </div>
                     )}
                     {x.status === 'review' && canEdit && (
-                      <div className="row-actions">
+                      <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="btn primary sm" onClick={() => confirm(x)}>{t('confirm')}</button>
                         <Link to={`/add?id=${x.id}`} className="btn sm">{t('change')}</Link>
                       </div>
@@ -129,19 +135,20 @@ export default function Activity() {
                   </div>
                   <div className="col-end">
                     <div className={`amt ${x.direction}`}>{x.direction === 'income' ? '+' : x.direction === 'expense' ? '−' : ''}{fmtMoney(x.amount, lang, x.currency)}</div>
-                    {canEdit && x.status !== 'review' && (
-                      <div className="row-actions">
-                        <Link to={`/add?id=${x.id}`} className="link small">{t('edit')}</Link>
-                        <button type="button" className="link small danger" onClick={() => remove(x)}>{t('delete')}</button>
-                      </div>
-                    )}
                   </div>
-                </div>
+                </SwipeRow>
               )
             })}
           </Card>
         </div>
       ))}
+      {openId && (() => { const tx = transactions.find((x) => x.id === openId); return tx ? <TxSheet tx={tx} onClose={() => setOpenId(null)} onDelete={() => { setOpenId(null); remove(tx.id) }} /> : null })()}
+      {pending && (
+        <div className="toast" role="status">
+          <span>{t('deletedTx')}</span>
+          <button type="button" className="link strong" onClick={undo}>{t('undo')}</button>
+        </div>
+      )}
     </div>
   )
 }

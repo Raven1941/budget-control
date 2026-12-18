@@ -91,6 +91,8 @@ export interface Transaction {
   /** Set when one bill is split across categories (2+ parts adding up to amount).
    *  category_id then holds the biggest part. Needs migration 0007. */
   splits?: TxSplit[] | null
+  /** Bank reference for imported rows (alert or statement line), unique per household: stops double imports. */
+  external_ref?: string | null
 }
 
 export type NewTransaction = Omit<Transaction, 'id'>

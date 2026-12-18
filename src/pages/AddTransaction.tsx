@@ -7,9 +7,10 @@ import { todayISO } from '../lib/demoStore'
 import { isCredit } from '../lib/types'
 import type { Currency, Direction, NewTransaction } from '../lib/types'
 import { DEFAULT_FX } from '../lib/money'
+import { addDaysISO } from '../lib/recurring'
 import { CatIcon, Field, Icon, ICONS } from '../components/ui'
 import { SplitEditor } from '../components/SplitEditor'
-import { finishSplit, isSplit, parseAmount, rebalance, remaining, splitFields, startSplit, type SplitState } from '../lib/split'
+import { finishSplit, isSplit, parseAmount, rebalance, remaining, splitFields, startSplit, txParts, type SplitState } from '../lib/split'
 import { fmtMoney } from '../lib/money'
 
 
@@ -45,7 +46,16 @@ export default function AddTransaction() {
   const currency: Currency = account?.currency ?? 'CAD'
   useEffect(() => { if (!editing) setFx(String(DEFAULT_FX[currency])) }, [currency, editing])
 
-  const cats = useMemo(() => categories.filter((c) => !c.archived && (direction === 'income' ? c.kind === 'income' : c.kind !== 'income')), [categories, direction])
+  // Most used categories (last 90 days) come first, so the usual ones are one tap away.
+  const cats = useMemo(() => {
+    const since = addDaysISO(todayISO(), -90)
+    const uses = new Map<string, number>()
+    for (const x of transactions) if (x.txn_date >= since) for (const p of txParts(x)) uses.set(p.category_id, (uses.get(p.category_id) ?? 0) + 1)
+    return categories.filter((c) => !c.archived && (direction === 'income' ? c.kind === 'income' : c.kind !== 'income'))
+      .sort((a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0) || a.sort - b.sort)
+  }, [categories, direction, transactions])
+  const today = todayISO(), yesterday = addDaysISO(today, -1)
+  const dateLabel = new Date(date + 'T12:00').toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { weekday: 'short', day: 'numeric', month: 'short', ...(date.slice(0, 4) !== today.slice(0, 4) ? { year: 'numeric' } : {}) })
 
   // auto-suggest category from learned rules
   useEffect(() => {
@@ -109,7 +119,7 @@ export default function AddTransaction() {
       </div>
       <label className="amount-input">
         <span className="muted small">{t('amount')} ({currency})</span>
-        <input inputMode="decimal" autoFocus value={amount} onChange={(e) => { setAmount(e.target.value); if (split) setSplit(rebalance(parseAmount(e.target.value), split)) }} placeholder="0.00" />
+        <input inputMode="decimal" enterKeyHint="next" autoFocus={!editing} value={amount} onChange={(e) => { setAmount(e.target.value); if (split) setSplit(rebalance(parseAmount(e.target.value), split)) }} placeholder="0.00" />
       </label>
       {direction !== 'transfer' && (
         <Field label={t('merchant')}><input value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Sobeys" /></Field>
@@ -136,7 +146,14 @@ export default function AddTransaction() {
           )}
         </div>
       )}
-      <Field label={t('date')}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      <div className="field">
+        <span>{t('date')} · <b className="date-read">{dateLabel}</b></span>
+        <div className="date-row">
+          <button type="button" className={`chip ${date === today ? 'chip-on' : ''}`} onClick={() => setDate(today)}>{t('today')}</button>
+          <button type="button" className={`chip ${date === yesterday ? 'chip-on' : ''}`} onClick={() => setDate(yesterday)}>{t('yesterday')}</button>
+          <input type="date" className="grow" aria-label={t('date')} lang={lang === 'ru' ? 'ru' : 'en-CA'} value={date} max={addDaysISO(today, 366)} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        </div>
+      </div>
       <Field label={direction === 'expense' ? t('paidWith') : direction === 'income' ? t('depositTo') : t('payFrom')}>
         <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
           {fromList.map((a) => <option key={a.id} value={a.id}>{a.name}{a.last4 ? ` ••${a.last4}` : ''} ({t(`k_${a.kind}`)})</option>)}
@@ -157,7 +174,9 @@ export default function AddTransaction() {
         <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('alwaysCategory', { m: merchant })}</label>
       )}
       {err && <p className="error" role="alert">{err}</p>}
-      <button type="submit" className="btn primary lg" disabled={saving}>{saving ? t('saving') : t('save')}</button>
+      <div className="sticky-save">
+        <button type="submit" className="btn primary lg" disabled={saving}>{saving ? t('saving') : total > 0 ? `${t('save')} · ${fmtMoney(total, lang, currency)}` : t('save')}</button>
+      </div>
     </form>
   )
 }

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
 import type { Source } from '../lib/types'
-import { catStyle, type CatLike } from '../lib/catStyle'
+import { catStyle, CAT_ICONS, type CatLike } from '../lib/catStyle'
+import { budgetTone } from '../lib/budget'
+import { fmtMoney } from '../lib/money'
 
 export function Icon({ d, size = 22 }: { d: string; size?: number }) {
   return (
@@ -35,13 +37,21 @@ export const ICONS = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   split: 'M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.17-2.83L3 3M21 3l-7.17 7.17',
   x: 'M18 6 6 18M6 6l12 12',
+  shield: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
+  upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
   wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',
 }
 
+const ICON_PX = { xs: 14, sm: 18, md: 20, lg: 26 } as const
+
 export function CatIcon({ category, size = 'md' }: { category: CatLike | undefined | null; size?: 'md' | 'sm' | 'lg' | 'xs' }) {
-  const { emoji, color } = catStyle(category)
+  const { emoji, icon, color } = catStyle(category)
   if (category?.image_url) return <span className={`cat-ico img ${size}`} aria-hidden="true"><img src={category.image_url} alt="" loading="lazy" /></span>
-  return <span className={`cat-ico ${size}`} style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }} aria-hidden="true">{emoji}</span>
+  return (
+    <span className={`cat-ico ${size}`} style={{ background: `color-mix(in srgb, ${color} 15%, transparent)`, color }} aria-hidden="true">
+      {emoji ?? <Icon d={CAT_ICONS[icon]} size={ICON_PX[size]} />}
+    </span>
+  )
 }
 
 export function Bar({ pct, tone }: { pct: number; tone: 'ok' | 'warn' | 'over' | 'soft' }) {
@@ -63,4 +73,14 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>
+}
+
+/** "$120 left" (green) · "Almost used: $20 left" (amber) · "Over by $45" (red), under a budget bar. */
+export function BudgetHint({ spent, limit }: { spent: number; limit: number }) {
+  const { t, lang } = useI18n()
+  if (limit <= 0) return null
+  const tone = budgetTone(spent, limit)
+  const left = Math.abs(limit - spent)
+  const text = tone === 'over' ? t('overBy', { x: fmtMoney(left, lang) }) : tone === 'warn' ? t('almostUsed', { x: fmtMoney(left, lang) }) : t('leftX', { x: fmtMoney(left, lang) })
+  return <div className={`budget-hint ${tone}`}>{tone !== 'ok' && <span className="hint-dot" aria-hidden="true" />}{text}</div>
 }

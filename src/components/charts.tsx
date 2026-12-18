@@ -20,19 +20,26 @@ export function Donut({ slices, total, center, size = 132 }: { slices: Slice[]; 
   )
 }
 
-export function Trend({ points, label, current }: { points: TrendPoint[]; label: (month: string) => string; current: string }) {
-  const max = Math.max(1, ...points.flatMap((p) => [p.income, p.spent]))
+/** Income vs spending bars. Months before `firstMonth` (before the first entry) show as "no data", not as zero. */
+export function Trend({ points, label, current, firstMonth, noData }: { points: TrendPoint[]; label: (month: string) => string; current: string; firstMonth?: string | null; noData?: string }) {
+  const known = points.filter((p) => !firstMonth || p.month >= firstMonth)
+  const max = Math.max(1, ...known.flatMap((p) => [p.income, p.spent]))
   return (
     <div className="trend" role="img" aria-label="6-month trend">
-      {points.map((p) => (
-        <div key={p.month} className={`trend-col ${p.month === current ? 'cur' : ''}`}>
-          <div className="trend-bars">
-            <div className="trend-bar inc" style={{ height: `${(p.income / max) * 100}%` }} title={String(p.income)} />
-            <div className="trend-bar exp" style={{ height: `${(p.spent / max) * 100}%` }} title={String(p.spent)} />
+      {points.map((p) => {
+        const empty = !!firstMonth && p.month < firstMonth
+        return (
+          <div key={p.month} className={`trend-col ${p.month === current ? 'cur' : ''} ${empty ? 'empty' : ''}`}>
+            <div className="trend-bars">
+              {empty ? <div className="trend-none" title={noData} /> : <>
+                <div className="trend-bar inc" style={{ height: `${(p.income / max) * 100}%` }} title={String(p.income)} />
+                <div className="trend-bar exp" style={{ height: `${(p.spent / max) * 100}%` }} title={String(p.spent)} />
+              </>}
+            </div>
+            <div className="trend-lbl">{label(p.month)}</div>
           </div>
-          <div className="trend-lbl">{label(p.month)}</div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
