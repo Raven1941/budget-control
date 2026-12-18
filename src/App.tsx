@@ -17,6 +17,7 @@ import Scan from './pages/Scan'
 import Receipts from './pages/Receipts'
 import Categories from './pages/Categories'
 import Reports from './pages/Reports'
+import Import from './pages/Import'
 import { Login, Onboarding } from './pages/Login'
 import { makeOfflineStore } from './lib/offline'
 import { indexedKV } from './lib/kv'
@@ -26,7 +27,7 @@ function Shell() {
   const { t } = useI18n()
   const { loading, error, refresh } = useData()
   const { pathname } = useLocation()
-  const onAdd = pathname === '/add' || pathname === '/scan'
+  const onAdd = pathname === '/add' || pathname === '/scan' || pathname === '/import'
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
@@ -53,6 +54,7 @@ function Shell() {
           <Route path="/receipts" element={<Receipts />} />
           <Route path="/categories" element={<Categories />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/import" element={<Import />} />
         </Routes>
       </main>
       {!onAdd && <nav className="tabbar" aria-label="Menu">

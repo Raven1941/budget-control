@@ -64,6 +64,7 @@ export default function Activity() {
       <header className="page-head">
         <h1>{t('transactions')}</h1>
         <div className="row-actions" style={{ marginTop: 0 }}>
+          {canEdit && <Link to="/import" className="icon-btn" aria-label={t('importBank')} title={t('importBank')}><Icon d={ICONS.upload} /></Link>}
           <button type="button" className="icon-btn" aria-label={t('exportCsv')} title={t('exportCsv')} onClick={exportCsv}><Icon d={ICONS.download} /></button>
           {canEdit && <Link to="/add" className="icon-btn primary" aria-label={t('newTransaction')}><Icon d={ICONS.plus} /></Link>}
         </div>

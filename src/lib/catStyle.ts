@@ -64,9 +64,11 @@ export function autoStyle(nameEn: string): { icon: CatIconKey; color: string } {
   return { icon: 'other', color: FALLBACK[h % FALLBACK.length] }
 }
 
-/** `emoji` is set only when the user picked one; otherwise draw `icon` (a CAT_ICONS key). */
+/** `emoji` is set only when the user picked one; otherwise draw `icon` (a CAT_ICONS key).
+ *  Pass null for a transfer, undefined for an entry without a category. */
 export function catStyle(c: CatLike | undefined | null): { emoji: string | null; icon: CatIconKey; color: string } {
-  if (!c) return { emoji: null, icon: 'transfer', color: '#64748B' }
+  if (c === null) return { emoji: null, icon: 'transfer', color: '#64748B' }   // null = a transfer / debt payment
+  if (!c) return { emoji: null, icon: 'other', color: '#94A3B8' }              // undefined = no category chosen yet
   const auto = autoStyle(c.name_en)
   return { emoji: c.icon || null, icon: auto.icon, color: c.color || auto.color }
 }

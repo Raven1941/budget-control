@@ -66,6 +66,7 @@ export default function Settings() {
 
       <div className="section-title"><h2>{t('general')}</h2></div>
       <Card className="menu-list">
+        <Link to="/import" className="menu-item"><Icon d={ICONS.upload} />{t('importBank')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/reports" className="menu-item"><Icon d={ICONS.chart} />{t('reports')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/budgets" className="menu-item"><Icon d={ICONS.pie} />{t('budgets')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>
         <Link to="/bills" className="menu-item"><Icon d={ICONS.calendar} />{t('bills')}<span className="chev"><Icon d={ICONS.chev} size={18} /></span></Link>

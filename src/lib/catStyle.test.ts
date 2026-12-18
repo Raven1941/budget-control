@@ -23,5 +23,6 @@ describe('catStyle', () => {
   })
   it('handles a missing category', () => {
     expect(catStyle(null).icon).toBe('transfer')
+    expect(catStyle(undefined).icon).toBe('other')
   })
 })

@@ -27,6 +27,12 @@ npm run build
 Run each new file from `supabase/migrations/` once, in order, in Supabase → SQL Editor.
 - `0008_security_hardening.sql` (Dec 2026): access rules for signed-in users only, no anonymous calls to database functions, indexes on all links between tables. Safe to run twice.
 
+## Import from bank
+Activity → upload icon (or More → Import from bank):
+- **Paste alerts**: copy one or more CIBC alerts (email or SMS) and paste. The card's last 4 digits pick the account.
+- **Bank CSV file**: CIBC Online Banking on a computer → account → Download transactions → CSV.
+New lines go to "To review". Lines already in the app (same account, same amount, within 3 days, or imported before) are skipped. Card payments ("PAYMENT THANK YOU") are not imported: add them as Debt payment.
+
 ## Backups
 More → "Back up all data" downloads one JSON file with every account, category, budget, transaction, rule, recurring payment and receipt record. Keep it somewhere safe (for example Google Drive) once a month.
 

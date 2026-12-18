@@ -410,3 +410,9 @@ button, input, select { font: inherit; color: inherit; }
 .list-card { overflow: hidden; }
 .toast span { white-space: nowrap; }
 .cat-tile span:last-child { overflow-wrap: anywhere; hyphens: auto; max-width: 100%; }
+/* bank import */
+textarea.paste { width: 100%; min-height: 120px; resize: vertical; border: 1px solid var(--input-line); border-radius: 14px; background: var(--input); padding: 12px; font: inherit; font-size: 14px; color: var(--ink); }
+.file-btn { display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.import-row { cursor: pointer; }
+.import-row input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--teal); flex: none; }
+.import-row.off { opacity: .55; }
