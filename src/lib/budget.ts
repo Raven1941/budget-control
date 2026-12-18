@@ -244,9 +244,10 @@ export function firstDataMonth(transactions: Pick<Transaction, 'txn_date'>[]): s
 }
 
 /** The biggest `top` parts as they are, the rest added up into one "Other" part. */
-export function topAndOther<T extends { value: number }>(items: T[], top: number, other: (sum: number) => T): T[] {
+export function topAndOther<T extends { value: number }>(items: T[], top: number, other: (sum: number, rest: T[]) => T): T[] {
   const sorted = [...items].filter((x) => x.value > 0).sort((a, b) => b.value - a.value)
   if (sorted.length <= top + 1) return sorted
-  const rest = sorted.slice(top).reduce((s, x) => s + x.value, 0)
-  return [...sorted.slice(0, top), other(rest)]
+  const restItems = sorted.slice(top)
+  const rest = restItems.reduce((s, x) => s + x.value, 0)
+  return [...sorted.slice(0, top), other(rest, restItems)]
 }
