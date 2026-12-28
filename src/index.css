@@ -152,7 +152,9 @@ button, input, select { font: inherit; color: inherit; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 /* category icon */
-.cat-ico { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
+.cat-ico { width: 40px; height: 40px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; color: var(--cat, inherit); background: linear-gradient(145deg, color-mix(in srgb, var(--cat, transparent) 30%, transparent), color-mix(in srgb, var(--cat, transparent) 12%, transparent)); }
+.emoji-pic { width: 72%; height: 72%; object-fit: contain; display: block; pointer-events: none; }
+.cat-ico.xs .emoji-pic { width: 82%; height: 82%; }
 .cat-ico.sm { width: 34px; height: 34px; border-radius: 11px; font-size: 16px; }
 .cat-ico.lg { width: 64px; height: 64px; border-radius: 20px; font-size: 32px; }
 .cat-ico.img { overflow: hidden; padding: 0; background: var(--soft); }
@@ -300,6 +302,14 @@ button, input, select { font: inherit; color: inherit; }
 .emoji-opt { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 22px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .emoji-opt small { font-size: 9px; color: var(--muted); font-weight: 700; margin-top: 1px; }
 .emoji-opt.on { border-color: var(--teal-bright); background: var(--teal-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal-bright) 20%, transparent); }
+.pic-groups { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+.pic-groups::-webkit-scrollbar { display: none; }
+.pic-group { flex: none; min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.pic-group.on { border-color: var(--teal-bright); background: var(--teal-soft); color: var(--teal-ink); }
+.pic-grid { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 8px; max-height: 312px; align-content: start; }
+.pic-grid .emoji-opt { height: 54px; border-radius: 15px; font-size: 28px; }
+.pic-grid .emoji-pic { width: 36px; height: 36px; }
+.pic-grid .auto .emoji-pic { width: 28px; height: 28px; }
 .photo-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .photo-pick .btn { flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .color-row { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -2,6 +2,7 @@
    Data (transactions etc.) is kept by the app in IndexedDB, not here. Built by vite.config.ts. */
 const VERSION = '__VERSION__'
 const PRECACHE = __PRECACHE__
+const PICTURES = __PICTURES__
 const APP = 'app-' + VERSION
 const IMAGES = 'images-v1'
 
@@ -9,7 +10,16 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(APP).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()))
 })
 
+/** Saves the category pictures for offline use. They stay between versions (the file name has a hash), and one that
+    fails to load is simply fetched when it is first shown. */
+async function savePictures() {
+  const c = await caches.open(IMAGES)
+  const saved = new Set((await c.keys()).map((r) => new URL(r.url).pathname))
+  await Promise.allSettled(PICTURES.filter((p) => !saved.has(p)).map((p) => c.add(p)))
+}
+
 self.addEventListener('activate', (e) => {
+  savePictures().catch(() => {})
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== APP && k !== IMAGES).map((k) => caches.delete(k))))

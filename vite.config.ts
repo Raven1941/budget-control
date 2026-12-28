@@ -11,10 +11,11 @@ function serviceWorker(): Plugin {
     generateBundle(_opts, bundle) {
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map'))
       const pub = readdirSync(new URL('./public', import.meta.url)).filter((f) => !f.startsWith('.'))
-      const files = ['/', ...[...built, ...pub].filter((f) => f !== 'index.html' && f !== 'sw.js').map((f) => '/' + f)]
+      const pics = built.filter((f) => f.endsWith('.webp')).map((f) => '/' + f)   // category pictures: saved one by one, never block an update
+      const files = ['/', ...[...built, ...pub].filter((f) => !f.endsWith('.webp') && f !== 'index.html' && f !== 'sw.js').map((f) => '/' + f)]
       const version = createHash('sha256').update(built.sort().join('|')).digest('hex').slice(0, 12)
       const source = readFileSync(new URL('./pwa/sw-template.js', import.meta.url), 'utf8')
-        .replace('__VERSION__', version).replace('__PRECACHE__', JSON.stringify(files))
+        .replace('__VERSION__', version).replace('__PRECACHE__', JSON.stringify(files)).replace('__PICTURES__', JSON.stringify(pics))
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })
     },
   }
