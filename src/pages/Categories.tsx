@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
-import { autoStyle, CAT_ICONS, COLOR_CHOICES, EMOJI_CHOICES } from '../lib/catStyle'
+import { autoStyle, COLOR_CHOICES } from '../lib/catStyle'
+import { PIC_GROUPS } from '../lib/catPics'
 import { squareImage } from '../lib/image'
 import type { Category } from '../lib/types'
-import { Card, CatIcon, Field, Icon, ICONS } from '../components/ui'
+import { Card, CatIcon, EmojiPic, Field, Icon, ICONS } from '../components/ui'
 
 type Kind = 'expense' | 'income'
 
@@ -63,6 +64,14 @@ function CategoryForm({ initial, onDone }: { initial: Category | null; onDone: (
   const [imagePath, setImagePath] = useState<string | null>(initial?.image_path ?? null)
   const [imageUrl, setImageUrl] = useState<string | null>(initial?.image_url ?? null)
   const [tab, setTab] = useState<'emoji' | 'photo'>(initial?.image_path ? 'photo' : 'emoji')
+  // Opens on the theme that holds the current picture.
+  const [group, setGroup] = useState(() => { const now = initial?.icon ?? autoStyle(initial?.name_en ?? '').icon; return Math.max(0, initial ? PIC_GROUPS.findIndex((g) => g.items.includes(now)) : 0) })
+  // Keep the chosen theme visible in the scrolling row (without moving the page).
+  const groupsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = groupsRef.current, chip = row?.children[group] as HTMLElement | undefined
+    if (row && chip) row.scrollLeft = chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2
+  }, [group, tab])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -127,9 +136,12 @@ function CategoryForm({ initial, onDone }: { initial: Category | null; onDone: (
       </div>
       {tab === 'emoji' ? (
         <>
-          <div className="emoji-grid" role="listbox" aria-label={t('emojiTab')}>
-            <button type="button" role="option" aria-selected={!icon} className={`emoji-opt auto ${!icon ? 'on' : ''}`} onClick={() => setIcon(null)}><Icon d={CAT_ICONS[auto.icon]} size={22} /><small>{t('autoPick')}</small></button>
-            {EMOJI_CHOICES.map((e) => <button key={e} type="button" role="option" aria-selected={icon === e} className={`emoji-opt ${icon === e ? 'on' : ''}`} onClick={() => setIcon(e)}>{e}</button>)}
+          <div ref={groupsRef} className="pic-groups">
+            {PIC_GROUPS.map((g, i) => <button key={g.key} type="button" aria-pressed={group === i} className={`pic-group ${group === i ? 'on' : ''}`} onClick={() => setGroup(i)}>{t(g.key)}</button>)}
+          </div>
+          <div key={group} className="emoji-grid pic-grid" role="listbox" aria-label={t('emojiTab')}>
+            <button type="button" role="option" aria-selected={!icon} className={`emoji-opt auto ${!icon ? 'on' : ''}`} onClick={() => setIcon(null)}><EmojiPic emoji={auto.icon} /><small>{t('autoPick')}</small></button>
+            {PIC_GROUPS[group].items.map((e) => <button key={e} type="button" role="option" aria-label={e} aria-selected={icon === e} className={`emoji-opt ${icon === e ? 'on' : ''}`} onClick={() => setIcon(e)}><EmojiPic emoji={e} /></button>)}
           </div>
           <Field label={t('ownEmoji')}><input value={icon ?? ''} onChange={(e) => setIcon(e.target.value.trim().slice(0, 8) || null)} placeholder="🎣" style={{ fontSize: 22 }} /></Field>
         </>

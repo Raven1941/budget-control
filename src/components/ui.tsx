@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
 import type { Source } from '../lib/types'
-import { catStyle, CAT_ICONS, type CatLike } from '../lib/catStyle'
+import { catStyle, type CatLike } from '../lib/catStyle'
+import { picUrl } from '../lib/catPics'
 import { budgetTone } from '../lib/budget'
 import { fmtMoney } from '../lib/money'
 
@@ -46,15 +47,19 @@ export const ICONS = {
   wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14h.01',
 }
 
-const ICON_PX = { xs: 14, sm: 18, md: 20, lg: 26 } as const
+/** 3D picture for an emoji. Shows the emoji itself when there is no picture, or it can't load (first run offline). */
+export function EmojiPic({ emoji }: { emoji: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const url = picUrl(emoji)
+  if (!url || failed === url) return <>{emoji}</>
+  return <img className="emoji-pic" src={url} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(url)} />
+}
 
 export function CatIcon({ category, size = 'md' }: { category: CatLike | undefined | null; size?: 'md' | 'sm' | 'lg' | 'xs' }) {
-  const { emoji, icon, color } = catStyle(category)
+  const { icon, color } = catStyle(category)
   if (category?.image_url) return <span className={`cat-ico img ${size}`} aria-hidden="true"><img src={category.image_url} alt="" loading="lazy" /></span>
   return (
-    <span className={`cat-ico ${size}`} style={{ background: `color-mix(in srgb, ${color} 15%, transparent)`, color }} aria-hidden="true">
-      {emoji ?? <Icon d={CAT_ICONS[icon]} size={ICON_PX[size]} />}
-    </span>
+    <span className={`cat-ico ${size}`} style={{ '--cat': color } as CSSProperties} aria-hidden="true"><EmojiPic emoji={icon} /></span>
   )
 }
 
