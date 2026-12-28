@@ -541,7 +541,9 @@ section > .section-title { margin-bottom: 8px; }
 /* Reports: every category as a bar under the donut */
 .cat-bars { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(148,163,184,.2)); }
 .cat-bars h3 { margin: 0; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
-.cat-bar { display: flex; align-items: center; gap: 10px; }
+.cat-bar { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; border-radius: 12px; margin: -4px -6px; padding: 4px 6px; -webkit-tap-highlight-color: transparent; }
+.cat-bar:active { background: var(--soft); }
+.cat-bar-go { color: var(--muted); font-size: 20px; line-height: 1; flex: none; }
 .cat-bar .grow { min-width: 0; }
 .cat-bar .row-between { gap: 8px; }
 .cat-bar .bar { margin: 6px 0 0; height: 6px; min-height: 6px; }

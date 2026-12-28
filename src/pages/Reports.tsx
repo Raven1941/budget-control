@@ -86,13 +86,15 @@ export default function Reports() {
           <div className="cat-bars">
             <h3 className="muted small">{t('whereMoneyGoes')}</h3>
             {catBars.map((l) => (
-              <div key={l.category.id} className="cat-bar">
+              // Tap a row: the transactions behind this total (this category, this report month).
+              <Link key={l.category.id} to={`/activity?cat=${encodeURIComponent(l.category.id)}&month=1`} className="cat-bar" aria-label={`${catName(l.category, lang)} ${m(l.spent)}`}>
                 <CatIcon category={l.category} size="sm" />
                 <div className="grow">
                   <div className="row-between small"><span className="strong ellipsis">{catName(l.category, lang)}</span><span><b>{m(l.spent)}</b><span className="muted"> · {pct(l.spent)}</span></span></div>
                   <div className="bar"><div className="bar-fill" style={{ width: `${Math.max(2, (l.spent / catBars[0].spent) * 100)}%`, background: catStyle(l.category).color }} /></div>
                 </div>
-              </div>
+                <span className="cat-bar-go" aria-hidden="true">›</span>
+              </Link>
             ))}
           </div>
         )}
