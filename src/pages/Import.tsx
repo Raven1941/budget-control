@@ -37,7 +37,7 @@ export default function Import() {
       if (hit) taken.add(hit.tx.id)
       const state: Line['state'] = row.isPayment ? 'payment' : hit ? 'dup' : 'new'
       const categoryId = row.direction === 'expense' ? suggestCategory(row.merchant, rules, transactions) : null
-      return { row, accountId: aId, categoryId, state, on: state === 'new' && offs[i] !== false }
+      return { row, accountId: aId, categoryId, state, on: state === 'new' ? offs[i] !== false : state === 'dup' && offs[i] === true }
     })
   }, [rows, active, accountId, transactions, rules, offs])
   const chosen = lines.filter((l) => l.on)
@@ -49,11 +49,12 @@ export default function Import() {
   const onFile = async (f: File | undefined) => {
     if (!f) return
     setFileName(f.name)
-    read(await f.text(), 'csv')
+    try { read(await f.text(), 'csv') } catch (e) { setErr(t('error', { e: (e as Error).message })) }
   }
 
   async function save() {
     if (!chosen.length || busy) return
+    if (chosen.some((l) => !l.accountId)) return setErr(t('needAccount'))
     setBusy(true); setErr(null)
     try {
       for (const l of chosen) {
@@ -99,7 +100,7 @@ export default function Import() {
         <Card className="form">
           <p className="muted small" style={{ margin: 0 }}>{t('csvHint')}</p>
           <label className="btn file-btn"><Icon d={ICONS.upload} size={18} />{fileName || t('chooseCsv')}
-            <input type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
+            <input type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void onFile(f) }} />
           </label>
         </Card>
       )}
@@ -119,7 +120,7 @@ export default function Import() {
             {lines.map((l, i) => {
               const acc = accounts.find((a) => a.id === l.accountId)
               return (
-                <label key={i} className={`tx-row import-row ${l.state !== 'new' ? 'off' : ''}`}>
+                <label key={i} className={`tx-row import-row ${l.on ? '' : 'off'}`}>
                   <input type="checkbox" checked={l.on} disabled={l.state === 'payment'} onChange={(e) => setOffs({ ...offs, [i]: e.target.checked })}
                     aria-label={l.row.merchant} />
                   <CatIcon category={l.categoryId ? catById.get(l.categoryId) : undefined} size="sm" />

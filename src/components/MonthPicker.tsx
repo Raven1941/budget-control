@@ -7,7 +7,7 @@ export function MonthPicker() {
   const { month, setMonth } = useData()
   const { lang } = useI18n()
   const [y, m] = month.split('-').map(Number)
-  const label = new Date(y, m - 1, 1).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { month: 'long', year: 'numeric' })
+  const label = new Date(y, m - 1, 1).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { month: 'long', year: 'numeric' }).replace(/\s*г\.$/, '')
   return (
     <div className="month-picker">
       <button type="button" className="icon-btn" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}><Icon d={ICONS.back} /></button>

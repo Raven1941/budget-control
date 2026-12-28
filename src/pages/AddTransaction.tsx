@@ -46,7 +46,9 @@ export default function AddTransaction() {
 
   const account = accounts.find((a) => a.id === accountId)
   const currency: Currency = account?.currency ?? 'CAD'
-  useEffect(() => { if (!editing) setFx(String(DEFAULT_FX[currency])) }, [currency, editing])
+  // an edited entry keeps its own rate until another currency is picked
+  const editedCurrency = editing?.currency
+  useEffect(() => { if (currency !== editedCurrency) setFx(String(DEFAULT_FX[currency])) }, [currency, editedCurrency])
 
   // Most used categories (last 90 days) come first, so the usual ones are one tap away.
   const cats = useMemo(() => {
@@ -69,7 +71,13 @@ export default function AddTransaction() {
   const merchants = useMemo(() => knownMerchants(transactions), [transactions])
   const toLearn = direction === 'transfer' ? null : ruleToLearn(merchant, categoryId, rules)
 
-  const fromList = direction === 'transfer' ? cashAccts : direction === 'income' ? cashAccts : active
+  // an entry on a hidden account keeps showing that account
+  const withCurrent = (list: typeof accounts, id: string) => {
+    const cur = accounts.find((a) => a.id === id)
+    return cur?.archived ? [...list, cur] : list
+  }
+  const fromList = withCurrent(direction === 'expense' ? active : cashAccts, accountId)
+  const toList = withCurrent(creditAccts, toAccountId)
 
   const total = parseAmount(amount)
   const splitting = direction === 'expense' && split != null
@@ -79,6 +87,7 @@ export default function AddTransaction() {
     if (busy.current) return
     const amt = total
     if (!(amt > 0)) return setErr(t('amount') + ': ' + t('required'))
+    if (!accountId || (direction === 'transfer' && !toAccountId)) return setErr(t('needAccount'))
     let cat: { category_id: string | null; splits?: NewTransaction['splits'] } = { category_id: direction === 'transfer' ? null : categoryId }
     if (splitting) {
       const r = finishSplit(amt, split.lines)
@@ -91,7 +100,7 @@ export default function AddTransaction() {
     const tx: NewTransaction = {
       account_id: accountId, direction, to_account_id: direction === 'transfer' ? toAccountId : null,
       ...cat, member_user_id: editing?.member_user_id ?? me?.user_id ?? null,
-      txn_date: date, amount: amt, currency, fx_rate: Number(fx) || 1, merchant: merchant || null, note: null,
+      txn_date: date, amount: amt, currency, fx_rate: Number(fx.replace(',', '.')) || 1, merchant: merchant.trim() || null, note: editing?.note ?? null,
       source: editing?.source ?? 'manual', status: 'confirmed',
     }
     busy.current = true; setSaving(true); setErr(null)
@@ -177,7 +186,7 @@ export default function AddTransaction() {
       {direction === 'transfer' && (
         <Field label={t('payTo')}>
           <select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
-            {creditAccts.map((a) => <option key={a.id} value={a.id}>{a.name} ({t(`k_${a.kind}`)})</option>)}
+            {toList.map((a) => <option key={a.id} value={a.id}>{a.name} ({t(`k_${a.kind}`)})</option>)}
           </select>
         </Field>
       )}

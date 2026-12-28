@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HashRouter, NavLink, Route, Routes, Link, useLocation } from 'react-router-dom'
+import { HashRouter, Navigate, NavLink, Route, Routes, Link, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { I18nProvider, useI18n } from './lib/i18n'
 import { DataProvider, useData } from './lib/data'
@@ -26,13 +26,15 @@ import { Login, Onboarding } from './pages/Login'
 import { makeOfflineStore } from './lib/offline'
 import { indexedKV } from './lib/kv'
 import { SyncBanner } from './components/SyncBanner'
+import { CrashGuard, ErrorToast } from './components/Safety'
+import { settleViewport } from './lib/viewportGuard'
 
 function Shell() {
   const { t } = useI18n()
   const { loading, error, refresh } = useData()
   const { pathname } = useLocation()
   const onAdd = pathname === '/add' || pathname === '/scan' || pathname === '/import'
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => { window.scrollTo(0, 0); settleViewport() }, [pathname])
   if (loading) return <div className="page center"><div className="spinner" aria-label="Loading" /></div>
   if (error === 'NO_HOUSEHOLD') return <Onboarding onDone={() => void refresh()} />
   const items: [string, string, string][] = [['/', t('nav_home'), ICONS.home], ['/activity', t('nav_activity'), ICONS.list], ['/budgets', t('nav_budgets'), ICONS.pie], ['/credit', t('nav_credit'), ICONS.card], ['/settings', t('nav_more'), ICONS.more], ['/bills', t('nav_bills'), ICONS.calendar], ['/receipts', t('receipts'), ICONS.receipt], ['/reports', t('reports'), ICONS.chart], ['/goals', t('nav_goals'), ICONS.target]]
@@ -47,7 +49,7 @@ function Shell() {
         <SyncBanner />
         <AlertsWatcher />
         {error && <p className="error" role="alert">{t('error', { e: error })}</p>}
-        <Routes>
+        <CrashGuard key={pathname}><Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/activity" element={<Activity />} />
           <Route path="/add" element={<AddTransaction />} />
@@ -63,7 +65,9 @@ function Shell() {
           <Route path="/goals" element={<Goals />} />
           <Route path="/rules" element={<Rules />} />
           <Route path="/alerts" element={<Alerts />} />
-        </Routes>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes></CrashGuard>
+        <ErrorToast />
       </main>
       {!onAdd && <nav className="tabbar" aria-label="Menu">
         {items.slice(0, 2).map(([to, label, d]) => <NavLink key={to} to={to} end={to === '/'}><Icon d={d} />{label}</NavLink>)}
@@ -114,7 +118,7 @@ function Root() {
 export default function App() {
   return (
     <I18nProvider>
-      <HashRouter><Root /></HashRouter>
+      <CrashGuard><HashRouter><Root /></HashRouter></CrashGuard>
     </I18nProvider>
   )
 }

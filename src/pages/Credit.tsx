@@ -8,7 +8,7 @@ import { isCredit } from '../lib/types'
 import { Bar, Card, Field, Icon, ICONS } from '../components/ui'
 
 export default function Credit() {
-  const { summary, accounts, me } = useData()
+  const { current: summary, accounts, me } = useData()
   const { t, lang } = useI18n()
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
   const canEdit = me?.role !== 'viewer'
@@ -85,7 +85,7 @@ function AccountForm({ initial, onDone }: { initial: Account | null; onDone: () 
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const credit = isCredit(f.kind)
   const fin = f.kind === 'financing' || f.kind === 'loan'
-  const n = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
+  const n = (s: string) => (s.trim() === '' ? null : Number(s.replace(/[\s$]/g, '').replace(/,(?=\d{3}(?:\D|$))/g, '').replace(',', '.')))
 
   async function persist(patch: Partial<Account>) {
     setBusy(true); setErr(null)

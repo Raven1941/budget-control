@@ -1,4 +1,4 @@
-import { round2, daysInMonth } from './money'
+import { DEFAULT_FX, round2, daysInMonth } from './money'
 import { isCredit } from './types'
 import { txParts } from './split'
 import type { Account, Budget, Category, Transaction } from './types'
@@ -109,7 +109,7 @@ export function summarizeMonth(input: {
   const totalBudget = round2(monthBudgets.reduce((s, b) => s + b.amount, 0))
 
   const categoryLines: CategoryLine[] = categories
-    .filter((c) => c.kind !== 'income' && !c.archived)
+    .filter((c) => c.kind !== 'income' && (!c.archived || (spentByCat.get(c.id) ?? 0) > 0)) // a hidden category still shows what was spent
     .map((c) => {
       const s = round2(spentByCat.get(c.id) ?? 0)
       const limit = limitByCat.get(c.id) ?? 0
@@ -156,9 +156,10 @@ export function summarizeMonth(input: {
   })
 
   const fx = (a: Account) => {
-    // latest rate seen on this account's transactions, else 1
+    // latest rate seen on this account's transactions, else the usual rate of its currency
+    if (a.currency === 'CAD') return 1
     const t = transactions.filter((x) => x.account_id === a.id).sort((x, y) => (x.txn_date < y.txn_date ? 1 : -1))[0]
-    return t?.fx_rate ?? 1
+    return t?.fx_rate ?? DEFAULT_FX[a.currency] ?? 1
   }
 
   const totalOwed = round2(credit.reduce((s, c) => s + c.balance * fx(c.account), 0))

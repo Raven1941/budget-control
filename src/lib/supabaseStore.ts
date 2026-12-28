@@ -66,6 +66,17 @@ export async function joinWithInvite(p: { code: string; email: string; password:
   throw new Error(code)
 }
 
+/** Supabase returns at most 1000 rows per request: ask page by page, so older entries are never dropped from balances. */
+const PAGE = 1000
+export async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = []
+  for (;;) {
+    const rows = ok(await page(out.length, out.length + PAGE - 1)) ?? []
+    out.push(...rows)
+    if (rows.length < PAGE) return out
+  }
+}
+
 export function makeSupabaseStore(sb: SupabaseClient): DataStore {
   let hid: string | null = null
   // The signed-in user from the saved session (no network call, so it also works offline).
@@ -161,7 +172,11 @@ export function makeSupabaseStore(sb: SupabaseClient): DataStore {
     },
     budgets: async () => (ok(await sb.from('budgets').select('*').eq('household_id', await householdId())) as Budget[]).map((b) => ({ ...b, amount: Number(b.amount) })),
     setBudget: async (b) => { ok(await sb.from('budgets').upsert({ household_id: await householdId(), category_id: b.category_id, month: b.month, amount: b.amount }, { onConflict: 'category_id,month' })) },
-    transactions: async () => (ok(await sb.from('transactions').select('*').eq('household_id', await householdId()).order('txn_date', { ascending: false }).limit(5000)) as Record<string, unknown>[]).map(normTx),
+    transactions: async () => {
+      const hh = await householdId()
+      return (await allRows<Record<string, unknown>>((from, to) => sb.from('transactions').select('*').eq('household_id', hh)
+        .order('txn_date', { ascending: false }).order('created_at', { ascending: false }).order('id').range(from, to))).map(normTx)
+    },
     addTransaction: async (t) => { txOk(await sb.from('transactions').upsert({ ...txRow(t), household_id: await householdId() }, ONCE)) },
     updateTransaction: async (id, p) => { txOk(await sb.from('transactions').update(txRow(p)).eq('id', id)) },
     deleteTransaction: async (id) => { ok(await sb.from('transactions').delete().eq('id', id)) },

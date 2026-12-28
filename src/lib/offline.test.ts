@@ -129,3 +129,26 @@ describe('offline store', () => {
     await expect(off.transactions()).rejects.toThrow(/internet/)
   })
 })
+
+describe('slow connection', () => {
+  const never = () => new Promise<never>(() => {})
+  it('saving goes on after a short wait and the entry stays in the queue', async () => {
+    const { store } = fakeServer()
+    const slow = { ...store, addTransaction: never } as unknown as DataStore
+    const off = makeOfflineStore(slow, { kv: memoryKV(), userId: 'u1', isOnline: () => true, writeWait: 20 })
+    await off.addTransaction(tx('a', '2026-12-28'))
+    expect(off.sync.status().pending).toBe(1)
+    expect((await off.transactions()).map((t) => t.id)).toEqual(['a'])
+  })
+  it('reading shows the copy on the phone when the server does not answer', async () => {
+    const { s, store } = fakeServer()
+    s.rows.push(tx('a', '2026-12-28'))
+    let hang = false
+    const slow = { ...store, transactions: () => (hang ? never() : store.transactions()) } as unknown as DataStore
+    const off = makeOfflineStore(slow, { kv: memoryKV(), userId: 'u1', isOnline: () => true, readWait: 20 })
+    await off.transactions()
+    hang = true
+    expect(await off.transactions()).toHaveLength(1)
+    expect(off.sync.status().online).toBe(false)
+  })
+})

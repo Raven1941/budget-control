@@ -24,7 +24,10 @@ interface State {
   joinRequests: JoinRequest[]
   month: string
   setMonth: (m: string) => void
+  /** The month picked on Home. */
   summary: MonthSummary | null
+  /** The real current month, whatever month is picked: for bills and credit due now. */
+  current: MonthSummary | null
   loading: boolean
   error: string | null
   refresh: () => Promise<void>
@@ -43,23 +46,46 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [error, setError] = useState<string | null>(null)
   const [month, setMonth] = useState(monthStart(todayISO()))
 
+  // Two reloads can overlap; an older answer must not replace a newer one.
+  const turn = useRef(0)
+  const loadedAt = useRef(0)
   const refresh = useCallback(async () => {
+    const mine = ++turn.current
     try {
       const [household, me, members, accounts, categories, budgets, transactions, rules, rec, goals] = await Promise.all([
         store.household(), store.me(), store.members(), store.accounts(), store.categories(), store.budgets(), store.transactions(), store.rules(),
         store.recurring().catch(() => null), store.goals().catch(() => null),
       ])
       const joinRequests = me?.role === 'owner' ? (await store.joinRequests().catch(() => null)) ?? [] : []
+      if (mine !== turn.current) return
+      loadedAt.current = Date.now()
       setS({ household, me, members, accounts, categories, budgets, transactions, rules, recurring: rec ?? [], recurringReady: rec !== null, goals: goals ?? [], goalsReady: goals !== null, joinRequests })
       setError(null)
     } catch (e) {
-      setError((e as Error).message)
+      if (mine === turn.current) setError((e as Error).message)
     } finally {
-      setLoading(false)
+      if (mine === turn.current) setLoading(false)
     }
   }, [store])
 
   useEffect(() => { void refresh() }, [refresh])
+
+  // The app stays open in the background for days. Back on the screen: load what the family added meanwhile,
+  // and move on to the new month if it has changed.
+  const [today, setToday] = useState(todayISO())
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== 'visible') return
+      const now = todayISO()
+      if (now !== today) {
+        setToday(now)
+        setMonth((m) => (m === monthStart(today) ? monthStart(now) : m))
+      }
+      if (now !== today || Date.now() - loadedAt.current > 60_000) void refresh()
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [today, refresh])
 
   // Owner: look for new join requests every 20 s and when the app comes back to the screen.
   const isOwner = s.me?.role === 'owner'
@@ -87,9 +113,10 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
     })
   }, [store, refresh])
 
-  const summary = useMemo(() => (loading ? null : summarizeMonth({ month, today: todayISO(), ...s })), [loading, month, s])
+  const summary = useMemo(() => (loading ? null : summarizeMonth({ month, today, ...s })), [loading, month, today, s])
+  const current = useMemo(() => (loading ? null : summarizeMonth({ month: monthStart(today), today, ...s })), [loading, today, s])
 
-  return <Ctx.Provider value={{ store, ...s, month, setMonth, summary, loading, error, refresh, sync }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ store, ...s, month, setMonth, summary, current, loading, error, refresh, sync }}>{children}</Ctx.Provider>
 }
 
 export function useData() {

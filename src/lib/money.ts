@@ -9,6 +9,11 @@ export function fmtMoney(n: number, lang: Lang, currency: Currency = 'CAD'): str
   }).format(n)
 }
 
+/** Whole dollars, with the same currency sign as fmtMoney. */
+export function fmtMoney0(n: number, lang: Lang, currency: Currency = 'CAD'): string {
+  return new Intl.NumberFormat(lang === 'ru' ? 'ru-RU' : 'en-CA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(n)
+}
+
 export function monthStart(d: string | Date): string {
   const s = typeof d === 'string' ? d : toISODate(d)
   return s.slice(0, 7) + '-01'

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
-import { fmtMoney } from '../lib/money'
+import { fmtMoney, fmtMoney0 } from '../lib/money'
 import { firstDataMonth, monthTrend, topAndOther } from '../lib/budget'
 import { catStyle } from '../lib/catStyle'
 import { Card, CatIcon } from '../components/ui'
@@ -17,7 +17,7 @@ export default function Reports() {
   if (!summary) return null
   const loc = lang === 'ru' ? 'ru-RU' : 'en-CA'
   const m = (n: number) => fmtMoney(n, lang)
-  const m0 = (n: number) => new Intl.NumberFormat(loc, { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(n)
+  const m0 = (n: number) => fmtMoney0(n, lang)
 
   // Top 4 categories + one grey slice for the rest. That slice is named "N more categories",
   // so it is not confused with the real "Other" category; tap it to see what is inside.

@@ -29,8 +29,12 @@ export function amountIn(t: Pick<Transaction, 'amount' | 'category_id' | 'splits
 /** Line being edited in the form: amount is still text. */
 export interface SplitLine { category_id: string; amount: string }
 
+/** "12.50", "12,50", "1 234,56", "1,234.56" and "1,234" (thousands) all work; anything else is 0. */
 export const parseAmount = (s: string) => {
-  const x = Number(s.replace(/\s/g, '').replace(',', '.'))
+  let v = s.replace(/[\s$]/g, '')
+  if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(v)) v = v.replace(/,/g, '')
+  else if (/^\d{1,3}(\.\d{3})+,\d*$/.test(v)) v = v.replace(/\./g, '')
+  const x = Number(v.replace(',', '.'))
   return Number.isFinite(x) ? round2(x) : 0
 }
 

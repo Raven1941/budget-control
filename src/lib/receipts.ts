@@ -1,8 +1,9 @@
+import { parseAmount } from './split'
 import type { Account, Category, Currency, Receipt, ReceiptItem, ScanResult, Transaction } from './types'
 
 const n = (v: unknown): number | null => {
   if (v == null || v === '') return null
-  const x = typeof v === 'number' ? v : Number(String(v).replace(/[^\d.,-]/g, '').replace(',', '.'))
+  const x = typeof v === 'number' ? v : parseAmount(String(v).replace(/[^\d.,-]/g, ''))
   return Number.isFinite(x) ? Math.round(Math.abs(x) * 100) / 100 : null
 }
 const s = (v: unknown, max = 120): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)

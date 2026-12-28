@@ -15,7 +15,8 @@ export function TxSheet({ tx, onClose, onDelete }: { tx: Transaction; onClose: (
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
+    document.documentElement.classList.add('sheet-open') // the list behind must not scroll
+    return () => { window.removeEventListener('keydown', k); document.documentElement.classList.remove('sheet-open') }
   }, [onClose])
   const cat = categories.find((c) => c.id === tx.category_id)
   const acc = accounts.find((a) => a.id === tx.account_id)

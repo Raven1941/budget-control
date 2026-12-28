@@ -89,11 +89,22 @@ interface Opts {
   beforeSync?: () => Promise<unknown>
   isOnline?: () => boolean
   newId?: () => string
+  /** Longest wait for a slow connection before going on with the copy on the phone, ms. */
+  readWait?: number
+  writeWait?: number
+}
+
+const SLOW = Symbol('slow')
+/** The result of p, or SLOW after ms (p keeps running). */
+async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof SLOW> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try { return await Promise.race([p, new Promise<typeof SLOW>((r) => { timer = setTimeout(() => r(SLOW), ms) })]) } finally { clearTimeout(timer) }
 }
 
 export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync: SyncApi } {
   const { kv } = o
   const k = (x: string) => `${o.userId}:${x}`
+  const readWait = o.readWait ?? 12_000, writeWait = o.writeWait ?? 8_000
   const newId = o.newId ?? (() => crypto.randomUUID())
   const browserOnline = o.isOnline ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false))
 
@@ -185,7 +196,9 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
     queue = [...queue, q]
     await saveQueue()
     emit()
-    await flush()
+    // Weak signal: the change is safe in the queue, so don't keep the person waiting on "Saving".
+    // If the server refuses it later, the strip on top says so.
+    if (await within(flush(), writeWait) === SLOW) return
     const err = failedById.get(q.qid)
     if (err) {
       failedById.delete(q.qid)
@@ -200,7 +213,17 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
     await ready
     if (browserOnline()) {
       try {
-        const v = await f()
+        const asked = f()
+        const got = await within(asked, readWait)
+        if (got === SLOW) {
+          const copy = await kv.get<T>(k('c:' + key))
+          if (copy !== undefined) {
+            asked.catch(() => {})
+            if (!netDown) { netDown = true; emit() }
+            return overlay(key, copy, queue)
+          }
+        }
+        const v = got === SLOW ? await asked : got
         await kv.set(k('c:' + key), v)
         if (netDown) { netDown = false; emit() }
         if (key === 'transactions') { lastSync = new Date().toISOString(); await kv.set(k('lastSync'), lastSync) }
@@ -225,7 +248,12 @@ export function makeOfflineStore(inner: DataStore, o: Opts): DataStore & { sync:
     window.addEventListener('online', () => { netDown = false; emit(); void flush() })
     window.addEventListener('offline', () => emit())
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && queue.length) void flush() })
-    setInterval(() => { if (queue.length && browserOnline()) void flush() }, 30000)
+    setInterval(() => {
+      if (!browserOnline()) return
+      if (queue.length) void flush()
+      // after a lost connection, look whether the server answers again (the app reloads its data then)
+      else if (netDown && document.visibilityState === 'visible') inner.me().then(() => { if (netDown) { netDown = false; emit() } }).catch(() => {})
+    }, 30000)
     void ready.then(() => { if (queue.length) void flush() })
   }
 

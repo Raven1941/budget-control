@@ -3,6 +3,7 @@ import { useData } from '../lib/data'
 import { useI18n, catName } from '../lib/i18n'
 import { addMonths, fmtMoney } from '../lib/money'
 import { Bar, BudgetHint, Card, CatIcon } from '../components/ui'
+import { parseAmount } from '../lib/split'
 import { budgetTone } from '../lib/budget'
 import { MonthPicker } from '../components/MonthPicker'
 
@@ -17,9 +18,13 @@ export default function Budgets() {
   async function saveOne(id: string) {
     const v = draft[id]
     if (v == null) return
-    await store.setBudget({ category_id: id, month, amount: Math.max(0, Number(v.replace(',', '.')) || 0) })
+    const amount = parseAmount(v)
+    // letters or other junk: go back to the saved limit instead of writing 0
+    if (!v.trim() || amount > 0 || /^[0.,\s]+$/.test(v)) {
+      await store.setBudget({ category_id: id, month, amount: Math.max(0, amount) })
+      await refresh()
+    }
     setDraft((d) => { const rest = { ...d }; delete rest[id]; return rest })
-    await refresh()
   }
   async function copyLast() {
     const prev = addMonths(month, -1)
