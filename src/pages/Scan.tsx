@@ -40,8 +40,11 @@ export default function Scan() {
 
   const cats = categories.filter((c) => !c.archived && c.kind !== 'income')
   const active = accounts.filter((a) => !a.archived)
-  const match = useMemo(() => findMatchingTransaction({ total: Number(form.total.replace(',', '.')) || null, purchase_date: form.date || null, merchant: form.merchant },
+  const match = useMemo(() => findMatchingTransaction({ total: parseAmount(form.total) || null, purchase_date: form.date || null, merchant: form.merchant },
     transactions, linkedIds), [form.total, form.date, form.merchant, transactions, linkedIds])
+
+  // the matching entry can disappear when the total or date is corrected: then a new expense is made
+  const mode: Link_ = linkMode === 'link' && !match ? 'new' : linkMode
 
   async function onFile(f: File | undefined) {
     if (!f) return
@@ -53,7 +56,7 @@ export default function Scan() {
       const p = await store.uploadReceiptFile(blob, type)
       setPath(p)
       // receipts already linked to transactions, so we don't offer them twice
-      store.receipts().then((rs) => setLinkedIds(new Set((rs ?? []).map((r) => r.transaction_id).filter((x): x is string => !!x)))).catch(() => {})
+      const linkedNow = store.receipts().then((rs) => new Set((rs ?? []).map((r) => r.transaction_id).filter((x): x is string => !!x))).catch(() => new Set<string>())
       setStage('read')
       let r: ScanResult = normalizeScan({})
       try {
@@ -62,14 +65,16 @@ export default function Scan() {
         const [code, detail] = (e as Error).message.split('|')
         setWarn(t(ERRS[code] ?? 'errScan') + (detail && !ERRS[code] ? ` (${detail})` : ''))
       }
-      apply(r)
+      const linked = await linkedNow
+      setLinkedIds(linked)
+      apply(r, linked)
       setStage('review')
     } catch (e) {
       setErr(t('error', { e: (e as Error).message })); setStage('pick')
     }
   }
 
-  function apply(r: ScanResult) {
+  function apply(r: ScanResult, linked: Set<string>) {
     setScan(r)
     const acc = accountFromLast4(r.card_last4, active) ?? active.find((a) => a.kind === 'credit_card')?.id ?? active[0]?.id ?? ''
     const next = {
@@ -83,7 +88,7 @@ export default function Scan() {
     const lines = splitFromItems(r.items, r.total, cats, next.category || null)
     setSplit(lines ? { lines, auto: null } : null)
     setSplitSuggested(!!lines)
-    const m = findMatchingTransaction({ total: r.total, purchase_date: r.purchase_date, merchant: r.merchant }, transactions, linkedIds)
+    const m = findMatchingTransaction({ total: r.total, purchase_date: r.purchase_date, merchant: r.merchant }, transactions, linked)
     setLinkMode(m ? 'link' : 'new')
   }
 
@@ -91,25 +96,26 @@ export default function Scan() {
 
   async function save() {
     if (!path || stage === 'saving') return
-    const total = Number(form.total.replace(',', '.'))
-    if (linkMode === 'new' && !(total > 0)) return setErr(t('total') + ': ' + t('required'))
+    const total = parseAmount(form.total)
+    if (mode === 'new' && !form.account) return setErr(t('needAccount'))
+    if (mode === 'new' && !(total > 0)) return setErr(t('total') + ': ' + t('required'))
     let parts: TxSplit[] | null = null
-    if (split && linkMode !== 'none') {
+    if (split && mode !== 'none') {
       const r = finishSplit(total, split.lines)
       if ('error' in r) return setErr(t(r.error, { x: fmtMoney(remaining(total, split.lines), lang, form.currency) }))
       parts = r.parts
     }
-    if (linkMode === 'new' && !parts && !form.category) return setErr(t('category') + ': ' + t('required'))
+    if (mode === 'new' && !parts && !form.category) return setErr(t('category') + ': ' + t('required'))
     const cat = parts ? splitFields(parts) : null
     setErr(null); setStage('saving')
     // Same ids for every try of this receipt: a retry after an error can never save it twice.
     if (ids.current.path !== path) ids.current = { path, tx: crypto.randomUUID(), receipt: crypto.randomUUID() }
     try {
       let txId: string | null = null
-      if (linkMode === 'link' && match) {
+      if (mode === 'link' && match) {
         txId = match.id
         await store.updateTransaction(match.id, { status: 'confirmed', ...(cat ?? (form.category && !match.category_id ? { category_id: form.category } : {})), ...(match.merchant ? {} : { merchant: form.merchant || null }) })
-      } else if (linkMode === 'new') {
+      } else if (mode === 'new') {
         txId = await store.addTransactionReturningId({
           id: ids.current.tx,
           account_id: form.account, direction: 'expense', to_account_id: null, ...(cat ?? { category_id: form.category }), member_user_id: me?.user_id ?? null,
@@ -120,11 +126,11 @@ export default function Scan() {
       const id = await store.addReceipt({
         id: ids.current.receipt,
         transaction_id: txId, file_path: path, file_type: fileType, doc_type: scan.doc_type, merchant: form.merchant || null, address: form.address || null,
-        purchase_date: form.date || null, purchase_time: form.time || null, currency: form.currency, subtotal: scan.subtotal, tax: Number(form.tax.replace(',', '.')) || null,
+        purchase_date: form.date || null, purchase_time: form.time || null, currency: form.currency, subtotal: scan.subtotal, tax: parseAmount(form.tax) || null,
         total: total || null, payment_method: scan.payment_method, card_last4: scan.card_last4, items: scan.items, category_id: cat?.category_id ?? (form.category || null),
         language: scan.language, note: form.note || null,
       })
-      const learn = linkMode !== 'none' && !parts ? ruleToLearn(form.merchant, form.category, rules) : null
+      const learn = mode !== 'none' && !parts ? ruleToLearn(form.merchant, form.category, rules) : null
       if (learn) await store.addRule(learn).catch(() => {})
       await refresh()
       nav(`/receipts?id=${id}`, { replace: true })
@@ -143,8 +149,8 @@ export default function Scan() {
         <h1 className="h-sm">{t('scanReceipt')}</h1>
         <Link to="/receipts" className="link strong small">{t('receipts')}</Link>
       </header>
-      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-      <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void onFile(f) }} />
+      <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void onFile(f) }} />
 
       {stage === 'pick' && (
         <>
@@ -211,15 +217,15 @@ export default function Scan() {
           <Card className="menu-list">
             {match && (
               <label className="menu-item choice">
-                <input type="radio" name="link" checked={linkMode === 'link'} onChange={() => setLinkMode('link')} />
+                <input type="radio" name="link" checked={mode === 'link'} onChange={() => setLinkMode('link')} />
                 <span className="grow"><span className="strong">{t('linkTo')}</span><br />
                   <span className="muted small">{match.merchant ?? '—'} · {new Date(match.txn_date + 'T12:00').toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { day: 'numeric', month: 'short' })} · −{fmtMoney(match.amount, lang, match.currency)}</span></span>
               </label>
             )}
             <label className="menu-item choice">
-              <input type="radio" name="link" checked={linkMode === 'new'} onChange={() => setLinkMode('new')} />
+              <input type="radio" name="link" checked={mode === 'new'} onChange={() => setLinkMode('new')} />
               <span className="grow"><span className="strong">{t('createExpense')}</span>
-                {linkMode === 'new' && (
+                {mode === 'new' && (
                   <select className="search-input" style={{ paddingLeft: 12, marginTop: 8 }} aria-label={t('paidWith')} value={form.account} onChange={set('account')}>
                     {active.map((a) => <option key={a.id} value={a.id}>{a.name}{a.last4 ? ` ••${a.last4}` : ''}</option>)}
                   </select>
@@ -227,7 +233,7 @@ export default function Scan() {
               </span>
             </label>
             <label className="menu-item choice">
-              <input type="radio" name="link" checked={linkMode === 'none'} onChange={() => setLinkMode('none')} />
+              <input type="radio" name="link" checked={mode === 'none'} onChange={() => setLinkMode('none')} />
               <span className="grow strong">{t('receiptOnly')}</span>
             </label>
           </Card>

@@ -47,13 +47,13 @@ export function SwipeRow({ children, onOpen, onDelete, deleteLabel, disabled, cl
   return (
     <div className={`swipe ${className}`}>
       {!disabled && (
-        <button type="button" className="swipe-del" tabIndex={open ? 0 : -1} aria-hidden={!open} onClick={() => { setOpen(false); setDx(0); onDelete() }}>
+        <button type="button" className="swipe-del" style={{ visibility: dx < 0 || dragging ? 'visible' : 'hidden' }} tabIndex={open ? 0 : -1} aria-hidden={!open} onClick={() => { setOpen(false); setDx(0); onDelete() }}>
           {deleteLabel}
         </button>
       )}
       <div className="swipe-body" style={{ transform: `translateX(${dx}px)`, transition: dragging ? 'none' : undefined }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <div role="button" tabIndex={0} className="tx-row tap" onClick={click} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}>
+        <div role="button" tabIndex={0} className="tx-row tap" onClick={click} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
           {children}
         </div>
       </div>

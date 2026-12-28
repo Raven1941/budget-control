@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useData } from '../lib/data'
 import { useI18n } from '../lib/i18n'
-import { resetDemo } from '../lib/demoStore'
+import { resetDemo, todayISO } from '../lib/demoStore'
 import { supabase, supabaseHost } from '../lib/supabaseStore'
 import { getLook, getTheme, setLook, setTheme, type Look, type Theme } from '../lib/theme'
 import { transactionsCsv, downloadText } from '../lib/csv'
@@ -28,10 +28,10 @@ export default function Settings() {
   const backup = async () => {
     let receipts = null
     try { receipts = await store.receipts() } catch { /* receipts not set up or offline: back up the rest */ }
-    downloadText(`family-budget-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    downloadText(`family-budget-backup-${todayISO()}.json`,
       backupJson({ household, members, accounts, categories, budgets, transactions, rules, recurring, receipts, goals }), 'application/json')
   }
-  const exportAll = () => downloadText(`family-budget-all-${new Date().toISOString().slice(0, 10)}.csv`,
+  const exportAll = () => downloadText(`family-budget-all-${todayISO()}.csv`,
     transactionsCsv([...transactions].sort((a, b) => (a.txn_date < b.txn_date ? -1 : 1)), { accounts, categories, members, lang }))
   const standalone = typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone)
 

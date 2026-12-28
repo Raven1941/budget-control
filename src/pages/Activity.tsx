@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data'
+import { todayISO } from '../lib/demoStore'
 import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney } from '../lib/money'
 import { isCredit } from '../lib/types'
@@ -17,6 +18,7 @@ type Filter = 'all' | 'review' | 'credit' | 'income'
 export default function Activity() {
   const { transactions, categories, accounts, members, store, refresh, me, month } = useData()
   const { t, lang } = useI18n()
+  const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const filter = (params.get('filter') as Filter) || 'all'
   const [q, setQ] = useState('')
@@ -30,12 +32,12 @@ export default function Activity() {
   const memberName = (id: string | null) => members.find((x) => x.user_id === id)?.display_name ?? ''
   const canEdit = me?.role !== 'viewer'
   const [openId, setOpenId] = useState<string | null>(null)
-  const { pending, remove, undo } = useUndoDelete(useCallback(async (id: string) => { await store.deleteTransaction(id); await refresh() }, [store, refresh]))
+  const { pending, hidden, remove, undo } = useUndoDelete(useCallback(async (id: string) => { await store.deleteTransaction(id); await refresh() }, [store, refresh]))
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return [...transactions]
-      .filter((x) => x.id !== pending)
+      .filter((x) => !hidden.has(x.id))
       .filter((x) => filter === 'all'
         || (filter === 'review' && x.status === 'review')
         || (filter === 'credit' && isCredit(accById.get(x.account_id)?.kind ?? 'cash') && x.direction === 'expense')
@@ -45,19 +47,23 @@ export default function Activity() {
       .filter((x) => (!catF || txParts(x).some((p) => p.category_id === catF)) && (!accF || x.account_id === accF || x.to_account_id === accF) && (!memF || x.member_user_id === memF))
       .filter((x) => !monthOnly || x.txn_date.slice(0, 7) === month.slice(0, 7))
       .sort((a, b) => (a.txn_date < b.txn_date ? 1 : a.txn_date > b.txn_date ? -1 : 0))
-  }, [transactions, pending, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
+  }, [transactions, hidden, filter, q, accById, catById, catF, accF, memF, monthOnly, month, lang])
   // With a category filter, a split bill counts only that category's share.
   const shown = (x: Transaction) => amountIn(x, catF)
   const sumOf = (list: Transaction[], dir: Transaction['direction']) => list.filter((x) => x.direction === dir).reduce((s, x) => s + shown(x) * (x.fx_rate || 1), 0)
   const outSum = sumOf(rows, 'expense')
   const inSum = sumOf(rows, 'income')
   const activeFilters = [catF, accF, memF].filter(Boolean).length + (monthOnly ? 1 : 0)
-  const exportCsv = () => downloadText(`family-budget-${new Date().toISOString().slice(0, 10)}.csv`, transactionsCsv(rows, { accounts, categories, members, lang }))
+  const exportCsv = () => downloadText(`family-budget-${todayISO()}.csv`, transactionsCsv(rows, { accounts, categories, members, lang }))
 
   const groups = new Map<string, Transaction[]>()
   for (const r of rows) groups.set(r.txn_date, [...(groups.get(r.txn_date) ?? []), r])
 
-  const confirm = async (x: Transaction) => { await store.updateTransaction(x.id, { status: 'confirmed' }); await refresh() }
+  const confirm = async (x: Transaction) => {
+    // without a category it would be missing from the budget: ask for one first
+    if (x.direction !== 'transfer' && !x.category_id) return nav(`/add?id=${x.id}`)
+    await store.updateTransaction(x.id, { status: 'confirmed' }); await refresh()
+  }
   const fmtDate = (d: string) => new Date(d + 'T12:00').toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { weekday: 'short', day: 'numeric', month: 'short' })
 
   const chips: [Filter, string][] = [['all', t('all')], ['review', `${t('toReview')} · ${transactions.filter((x) => x.status === 'review').length}`], ['credit', t('credit')], ['income', t('incomeF')]]
@@ -117,8 +123,8 @@ export default function Activity() {
                   <CatIcon category={x.direction === 'transfer' ? null : catById.get((catF && isSplit(x) ? catF : x.category_id) ?? '')} />
                   <div className="grow">
                     <div className="strong ellipsis">{x.merchant || (to ? `→ ${to.name}` : catName(catById.get(x.category_id ?? ''), lang))}</div>
-                    <div className="muted small">
-                      {x.direction === 'transfer' ? t('debtPayment') : isSplit(x) ? t('splitCats', { n: txParts(x).length }) : catName(catById.get(x.category_id ?? ''), lang)} · {acc?.name}{acc?.last4 ? ` ••${acc.last4}` : ''} · {memberName(x.member_user_id)} <SourceBadge source={x.source} />
+                    <div className="muted small tx-sub"><span className="ellipsis">
+                      {x.direction === 'transfer' ? t('debtPayment') : isSplit(x) ? t('splitCats', { n: txParts(x).length }) : catName(catById.get(x.category_id ?? ''), lang)} · {acc?.name}{acc?.last4 ? ` ••${acc.last4}` : ''}{members.length > 1 && memberName(x.member_user_id) ? ` · ${memberName(x.member_user_id)}` : ''}</span>
                     </div>
                     {isSplit(x) && (
                       <div className="split-chips">
@@ -139,6 +145,8 @@ export default function Activity() {
                   <div className="col-end">
                     <div className={`amt ${x.direction}`}>{x.direction === 'income' ? '+' : x.direction === 'expense' ? '−' : ''}{fmtMoney(shown(x), lang, x.currency)}</div>
                     {shown(x) !== x.amount && <div className="muted small">{t('ofTotal', { x: fmtMoney(x.amount, lang, x.currency) })}</div>}
+                    {/* typed by hand is the usual case; only other sources get a label */}
+                    {x.source !== 'manual' && <SourceBadge source={x.source} />}
                   </div>
                 </SwipeRow>
               )

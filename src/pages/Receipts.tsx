@@ -14,12 +14,13 @@ export default function Receipts() {
   const { t, lang } = useI18n()
   const [params, setParams] = useSearchParams()
   const [list, setList] = useState<Receipt[] | null | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
   const [q, setQ] = useState('')
   const openId = params.get('id')
   const canEdit = me?.role !== 'viewer'
 
   const load = useCallback(async () => {
-    try { setList(await store.receipts()) } catch { setList(null) }
+    try { setList(await store.receipts()); setFailed(false) } catch { setList((l) => l ?? []); setFailed(true) }
   }, [store])
   useEffect(() => { void load() }, [load])
 
@@ -49,6 +50,7 @@ export default function Receipts() {
         {canEdit && list !== null && <Link to="/scan" className="icon-btn primary" aria-label={t('scanReceipt')}><Icon d={ICONS.camera} /></Link>}
       </header>
       {list === null && <p className="note">{t('needsMigration4')}</p>}
+      {failed && <p className="error" role="alert">{t('loadFailed')} <button type="button" className="link small" onClick={() => void load()}>{t('checkAgain')}</button></p>}
       {list === undefined && <div className="center" style={{ padding: 40 }}><div className="spinner" aria-label="Loading" /></div>}
       {list && (
         <>

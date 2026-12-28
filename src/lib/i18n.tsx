@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Lang } from './types'
 
 const en = {
+  needAccount: 'Add an account first: Credit, then +.', confirmDeleteRecurring: 'Delete recurring payment “{n}”? Payments already recorded stay.', loadFailed: 'Could not load the receipts.',
+  crashTitle: 'This screen stopped working', crashHint: 'Your saved data is safe. Restart the app to go on.', restart: 'Restart',
   appName: 'Family Budget',
   nav_home: 'Home', nav_activity: 'Activity', nav_budgets: 'Budgets', nav_credit: 'Credit', nav_more: 'More', nav_add: 'Add',
   leftInBudget: 'Left in budget', spent: 'Spent', income: 'Income', perDay: 'about {x} per day', daysLeft: '{n} days left',
@@ -99,6 +101,8 @@ const en = {
 }
 type Dict = typeof en
 const ru: Dict = {
+  needAccount: 'Сначала добавьте счёт: «Кредиты», затем +.', confirmDeleteRecurring: 'Удалить регулярный платёж «{n}»? Уже записанные платежи останутся.', loadFailed: 'Не удалось загрузить чеки.',
+  crashTitle: 'Этот экран перестал работать', crashHint: 'Сохранённые данные в порядке. Перезапустите приложение, чтобы продолжить.', restart: 'Перезапустить',
   appName: 'Семейный бюджет',
   nav_home: 'Главная', nav_activity: 'Операции', nav_budgets: 'Бюджеты', nav_credit: 'Кредиты', nav_more: 'Ещё', nav_add: 'Добавить',
   leftInBudget: 'Осталось в бюджете', spent: 'Потрачено', income: 'Доход', perDay: 'около {x} в день', daysLeft: 'осталось дней: {n}',
@@ -175,7 +179,7 @@ const ru: Dict = {
   almostUsed: 'Почти исчерпан · осталось {x}', leftX: 'Осталось {x}', otherCats: 'Прочее', moreCats: 'Ещё категорий: {n}', whereMoneyGoes: 'Все категории', noDataBefore: 'Нет данных до {x}',
   deletedTx: 'Операция удалена', undo: 'Отменить', close: 'Закрыть', yesterday: 'Вчера', backupJson: 'Резервная копия данных',
   learnedCats: 'Запомненные категории', learnedHint: 'Приложение запоминает категорию, которую вы выбрали для магазина, и подставляет её в следующий раз. Здесь можно изменить или забыть любую.',
-  noRules: 'Пока ничего не запомнено. Сохраните запись с названием магазина, и приложение запомнит категорию.', usedTimes: 'Использовано: {n}×', forget: 'Забыть',
+  noRules: 'Пока ничего не запомнено. Сохраните запись с названием магазина, и приложение запомнит категорию.', usedTimes: 'записей: {n}', forget: 'Забыть',
   learnedFrom: 'Категория по вашей истории ({n}×)', learnedRule: 'Запомненная категория для «{m}»', appliedToReview: 'Ещё {n} записей на проверке получили эту категорию',
   storeName: 'Название магазина', addRule: 'Запомнить магазин',
   goals: 'Цели накоплений', nav_goals: 'Цели', newGoal: 'Новая цель', editGoal: 'Изменить цель', goalName: 'Название цели', goalNamePh: 'Отпуск, машина, подушка безопасности…',
@@ -202,10 +206,11 @@ const I18n = createContext<Ctx | null>(null)
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('lang') as Lang) || (navigator.language.startsWith('ru') ? 'ru' : 'en'))
-  const setLang = (l: Lang) => { localStorage.setItem('lang', l); document.documentElement.lang = l; setLangState(l) }
+  const setLang = (l: Lang) => { localStorage.setItem('lang', l); setLangState(l) }
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
   const t = (k: TKey, vars?: Record<string, string | number>) => {
     let s: string = dicts[lang][k] ?? en[k]
-    if (vars) for (const [v, x] of Object.entries(vars)) s = s.replace(`{${v}}`, String(x))
+    if (vars) for (const [v, x] of Object.entries(vars)) s = s.replace(`{${v}}`, () => String(x))
     return s
   }
   return <I18n.Provider value={{ lang, setLang, t }}>{children}</I18n.Provider>

@@ -5,24 +5,27 @@ import { useI18n, catName, type TKey } from '../lib/i18n'
 import { DEFAULT_FX, fmtMoney } from '../lib/money'
 import { todayISO } from '../lib/demoStore'
 import { addDaysISO, firstOnOrAfter, monthlyEquivalent, nextAfter, upcoming, type UpcomingItem } from '../lib/recurring'
+import { parseAmount } from '../lib/split'
 import { isCredit } from '../lib/types'
 import type { Currency, Direction, Frequency, Recurring } from '../lib/types'
 import { Card, CatIcon, Field, Icon, ICONS } from '../components/ui'
+import { idFromRef } from '../lib/bankImport'
 import { useRelDate } from '../lib/useRelDate'
 
 const FREQS: Frequency[] = ['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']
 
 export default function Bills() {
-  const { recurring, recurringReady, summary, categories, accounts, store, refresh, me } = useData()
+  const { recurring, recurringReady, current, categories, accounts, store, refresh, me, household } = useData()
   const { t, lang } = useI18n()
   const rel = useRelDate()
   const [editing, setEditing] = useState<Recurring | 'new' | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const open = (r: Recurring | 'new') => { setEditing(r); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const canEdit = me?.role !== 'viewer'
   const today = todayISO()
   const catById = new Map(categories.map((c) => [c.id, c]))
   const accById = new Map(accounts.map((a) => [a.id, a]))
-  const items = upcoming(recurring, summary?.credit ?? [], today, 30)
+  const items = upcoming(recurring, current?.credit ?? [], today, 30)
   const cadOf = (x: { amount: number; currency: string }) => x.amount * (DEFAULT_FX[x.currency as Currency] ?? 1)
   const due = items.filter((x) => x.direction !== 'income').reduce((s, x) => s + cadOf(x), 0)
   const inc = items.filter((x) => x.direction === 'income').reduce((s, x) => s + cadOf(x), 0)
@@ -32,6 +35,8 @@ export default function Bills() {
     setBusy(x.key)
     try {
       await store.addTransaction({
+        // the same payment always gets the same id: a retry, or both of you tapping Paid, records it once
+        id: await idFromRef(household?.id ?? 'local', `recurring:${r.id}:${x.date}`),
         account_id: r.account_id, direction: r.direction, to_account_id: r.direction === 'transfer' ? r.to_account_id : null,
         category_id: r.direction === 'transfer' ? null : r.category_id, member_user_id: me?.user_id ?? null,
         txn_date: x.date <= today ? x.date : today, amount: r.amount, currency: r.currency, fx_rate: DEFAULT_FX[r.currency] ?? 1,
@@ -51,7 +56,7 @@ export default function Bills() {
     <div className="page">
       <header className="page-head">
         <h1>{t('bills')}</h1>
-        {canEdit && recurringReady && <button type="button" className="icon-btn primary" aria-label={t('addRecurring')} onClick={() => setEditing('new')}><Icon d={ICONS.plus} /></button>}
+        {canEdit && recurringReady && <button type="button" className="icon-btn primary" aria-label={t('addRecurring')} onClick={() => open('new')}><Icon d={ICONS.plus} /></button>}
       </header>
       {!recurringReady && <p className="note">{t('needsMigration')}</p>}
 
@@ -60,7 +65,7 @@ export default function Bills() {
         <div><div className="muted-inv small">{t('incomeExpected')}</div><div className="hero-num md">{fmtMoney(inc, lang)}</div></div>
       </div>
 
-      {editing && <RecurringForm initial={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
+      {editing && <RecurringForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
 
       <div className="section-title"><h2>{t('upcoming')}</h2><span className="muted small">{t('next30')}</span></div>
       <Card className="list-card">
@@ -103,11 +108,11 @@ export default function Bills() {
                   <div className="muted tiny">{catName(catById.get(r.category_id ?? ''), lang) !== '—' ? catName(catById.get(r.category_id ?? ''), lang) + ' · ' : ''}{accById.get(r.account_id)?.name}</div>
                   {canEdit && (
                     <div className="row-actions">
-                      <button type="button" className="link small" onClick={() => setEditing(r)}>{t('edit')}</button>
+                      <button type="button" className="link small" onClick={() => open(r)}>{t('edit')}</button>
                       <button type="button" className="link small" onClick={async () => {
                         await store.updateRecurring(r.id, r.active ? { active: false } : { active: true, next_date: firstOnOrAfter(r.start_date, r.frequency, today) }); await refresh()
                       }}>{r.active ? t('pause') : t('resume')}</button>
-                      <button type="button" className="link small danger" onClick={async () => { await store.deleteRecurring(r.id); await refresh() }}>{t('delete')}</button>
+                      <button type="button" className="link small danger" onClick={async () => { if (!window.confirm(t('confirmDeleteRecurring', { n: r.name }))) return; await store.deleteRecurring(r.id); await refresh() }}>{t('delete')}</button>
                     </div>
                   )}
                 </div>
@@ -146,7 +151,7 @@ function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone:
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (saving) return
-    const amount = Number(f.amount.replace(',', '.'))
+    const amount = parseAmount(f.amount)
     if (!f.name.trim()) return setErr(t('name') + ': ' + t('required'))
     if (!(amount > 0)) return setErr(t('amount') + ': ' + t('required'))
     if (f.direction !== 'transfer' && !f.category_id) return setErr(t('category') + ': ' + t('required'))
