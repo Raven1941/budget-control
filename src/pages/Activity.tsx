@@ -5,6 +5,7 @@ import { useI18n, catName } from '../lib/i18n'
 import { fmtMoney } from '../lib/money'
 import { isCredit } from '../lib/types'
 import type { Transaction } from '../lib/types'
+import { todayISO } from '../lib/demoStore'
 import { Card, CatIcon, Icon, ICONS, SourceBadge } from '../components/ui'
 import { transactionsCsv, downloadText } from '../lib/csv'
 import { amountIn, isSplit, txParts } from '../lib/split'
@@ -20,11 +21,12 @@ export default function Activity() {
   const [params, setParams] = useSearchParams()
   const filter = (params.get('filter') as Filter) || 'all'
   const [q, setQ] = useState('')
-  const [showFilters, setShowFilters] = useState(false)
-  const [catF, setCatF] = useState('')
+  // Reports links here with ?cat=<id>&month=1 to show the transactions behind one category's total.
+  const [showFilters, setShowFilters] = useState(() => !!params.get('cat'))
+  const [catF, setCatF] = useState(() => params.get('cat') ?? '')
   const [accF, setAccF] = useState('')
   const [memF, setMemF] = useState('')
-  const [monthOnly, setMonthOnly] = useState(false)
+  const [monthOnly, setMonthOnly] = useState(() => params.get('month') === '1')
   const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const accById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const memberName = (id: string | null) => members.find((x) => x.user_id === id)?.display_name ?? ''
@@ -94,7 +96,7 @@ export default function Activity() {
               {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
             </select>
           )}
-          <label className="check"><input type="checkbox" checked={monthOnly} onChange={(e) => setMonthOnly(e.target.checked)} />{t('thisMonthOnly')}</label>
+          <label className="check"><input type="checkbox" checked={monthOnly} onChange={(e) => setMonthOnly(e.target.checked)} />{month.slice(0, 7) === todayISO().slice(0, 7) ? t('thisMonthOnly') : t('onlyMonthX', { x: new Date(month.slice(0, 7) + '-15T12:00').toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-CA', { month: 'long', year: 'numeric' }) })}</label>
         </Card>
       )}
       <div className="chips">
